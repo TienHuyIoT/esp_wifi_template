@@ -818,7 +818,7 @@ if (-not (Test-Path -LiteralPath $DefaultLogDir)) { New-Item -ItemType Directory
 
 # ------------------------------------------------------------------ settings
 $script:Settings = @{
-    ComPort        = 'COM10'
+    ComPort        = ''   # nap tu .vscode\arduino.yaml ('port:') ben duoi
     BaudRate       = '115200'
     TeraTermExe    = $DefaultTeraTermExe
     IniTemplate    = $DefaultIniTemplate
@@ -840,6 +840,15 @@ $script:Settings = @{
     WinX           = -1
     WinY           = -1
 }
+
+# Cong COM mac dinh: doc 'port:' tu .vscode\arduino.yaml - khong hardcode.
+try {
+    $yamlPath = Join-Path $RepoRoot '.vscode\arduino.yaml'
+    if (Test-Path -LiteralPath $yamlPath) {
+        $hit = Select-String -LiteralPath $yamlPath -Pattern '^\s*port:\s*(.+?)\s*$' | Select-Object -First 1
+        if ($hit) { $script:Settings.ComPort = $hit.Matches[0].Groups[1].Value.Trim() }
+    }
+} catch { }
 
 function Load-Settings {
     if (-not (Test-Path -LiteralPath $SettingsFile)) { return }
@@ -3045,8 +3054,9 @@ try {
 function Set-DemoState {
     $script:Demo = $true
     $script:cboCom.Items.Clear()
-    [void]$script:cboCom.Items.Add('COM10  -  USB-SERIAL CH340 (COM10)')
-    [void]$script:cboCom.Items.Add('COM7  -  Silicon Labs CP210x (COM7)')
+    $demoPort = if ($script:Settings.ComPort) { $script:Settings.ComPort } else { 'COMx' }
+    [void]$script:cboCom.Items.Add(($demoPort + '  -  USB-SERIAL CH340 (' + $demoPort + ')'))
+    [void]$script:cboCom.Items.Add('COMx  -  Silicon Labs CP210x (COMx)')
     $script:cboCom.SelectedIndex = 0
     $script:cboBaud.Text = '115200'
     $script:chkAutoLog.Checked = $true
@@ -3057,7 +3067,7 @@ function Set-DemoState {
     $script:txtPattern.Text = 'esp_wifi_%Y%m%d_%H%M%S.log'
 
     $s = $script:Session
-    $s.Com = 'COM10'
+    $s.Com = $demoPort
     $s.Baud = '115200'
     $s.Logging = $true
     $s.Link = 2
@@ -3079,7 +3089,7 @@ function Set-DemoState {
     $script:EventKinds.Clear()
     Add-Event -Text 'TeraTerm Console ready' -Kind 'info'
     Add-Event -Text 'Port scan: 2 port(s) in 412 ms' -Kind 'dim'
-    Add-Event -Text 'Opening Tera Term on COM10 @ 115200' -Kind 'info'
+    Add-Event -Text ('Opening Tera Term on ' + $demoPort + ' @ 115200') -Kind 'info'
     Add-Event -Text 'Watcher ready' -Kind 'ok'
     Add-Event -Text 'Logging to esp_wifi_20260214_093512.log' -Kind 'ok'
     Add-Event -Text 'Device reset asserted (RESET held LOW)' -Kind 'warn'

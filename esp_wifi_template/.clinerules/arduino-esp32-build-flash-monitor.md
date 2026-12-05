@@ -10,7 +10,7 @@
 | Sketch | `esp_wifi_template.ino` tại sketch root (thư mục chứa repo); là **positional arg** — `--sketch` không hợp lệ |
 | CLI | `C:\ArduinoCLI\arduino-cli.exe` v1.5.2-rc.1 (cũng có trong PATH) |
 | Core | `espressif:esp32` 2.0.17 |
-| Port / baud | `COM10` / `115200` |
+| Port / baud | **lay tu `.vscode/arduino.yaml` -> `port:`** (nguon duy nhat) / `115200` |
 | Build dir | `.build` (đã gitignore; chứa `.bin/.elf/.map` + cache incremental) |
 | Nguồn cấu hình | `.vscode/arduino.yaml` (extension `electropol-fr.arduino-vscode-ide-2026.9.5` đọc file này) |
 | Board IP (OTA) | `192.168.3.102`, UDP port `3232`, không password |
@@ -23,6 +23,21 @@ $fqbn = "espressif:esp32:esp32:JTAGAdapter=default,PSRAM=disabled,PartitionSchem
 
 ⚠️ Port/FQBN luôn lấy từ `.vscode/arduino.yaml`. Extension truyền FQBN qua `-b "<fqbn:opt=val,...>"` (ghép config vào chuỗi FQBN), **không** dùng `--board-options`.
 
+### 1.1. Cổng COM — một nguồn duy nhất (không hardcode)
+
+- Nguồn **duy nhất**: `.vscode/arduino.yaml` → `port:`. Script / task / tài liệu **không** ghi số cổng.
+- Đổi cổng: `.\script\flash\Set-ComPort.ps1 -ComPort <COMx>` (hoặc `-Auto` khi chỉ có 1 cổng USB serial).
+- Lấy cổng trong PowerShell:
+
+```powershell
+$port = (Select-String -Path .vscode\arduino.yaml -Pattern '^port:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+```
+
+- Resolver dùng chung: `. .\script\flash\ComPort.ps1` → `Get-ConfiguredComPort -Root (Get-Location).Path`
+  (`-ComPort` → `$env:ESP_WIFI_COM` → yaml `port:` → `-AllowAuto` khi đúng 1 cổng; **không** auto khi ≥2 cổng).
+- Task VS Code đã bọc sẵn (`script\build\Arduino-Build.ps1`, `script\flash\Monitor-Uart.ps1`) — không cần nhập cổng.
+- Chốt chặn: `node script/flash/check-com-literal.js` → phải in `OK  Khong co so cong COM hardcode`.
+
 ## 2. Các command của extension ↔ lệnh CLI tương đương
 
 Extension `electropol-fr.arduino-vscode-ide-2026.9.5` chạy `arduino-cli` phía dưới. Agent tự động hóa không bấm được Command Palette → gọi trực tiếp CLI với đúng tham số như extension:
@@ -30,9 +45,9 @@ Extension `electropol-fr.arduino-vscode-ide-2026.9.5` chạy `arduino-cli` phía
 | VS Code command | Lệnh tương đương |
 |---|---|
 | `Arduino: Verify` (`arduino.verify`) | `arduino-cli compile -b $fqbn --build-path ".build" "./esp_wifi_template.ino"` |
-| `Arduino: Upload` (`arduino.upload`) | `arduino-cli compile -b $fqbn --upload --port COM10 --build-path ".build" "./esp_wifi_template.ino"` |
-| `Arduino: CLI Upload` (`arduino.cliUpload`) | `arduino-cli upload -b $fqbn --port COM10 --build-path ".build" "./esp_wifi_template.ino"` (không build lại) |
-| `Arduino: Open Serial Monitor` (`arduino.openSerialMonitor`) | Mở panel Serial Monitor (`ms-vscode.vscode-serial-monitor`): chọn COM10 @ 115200 |
+| `Arduino: Upload` (`arduino.upload`) | `arduino-cli compile -b $fqbn --upload --port $port --build-path ".build" "./esp_wifi_template.ino"` |
+| `Arduino: CLI Upload` (`arduino.cliUpload`) | `arduino-cli upload -b $fqbn --port $port --build-path ".build" "./esp_wifi_template.ino"` (không build lại) |
+| `Arduino: Open Serial Monitor` (`arduino.openSerialMonitor`) | Mở panel Serial Monitor (`ms-vscode.vscode-serial-monitor`): chọn `$port` @ 115200 |
 
 > **OTA qua IP không có command trong extension.** Arduino IDE có mục chọn cổng mạng; extension `electropol-fr.arduino-vscode-ide` không expose. Tương đương CLI là gọi trực tiếp `espota.exe` — xem §2.4.
 >
@@ -52,23 +67,23 @@ arduino-cli compile -b $fqbn --build-path ".build" "./esp_wifi_template.ino" 2>&
 ### 2.2. Upload / Flash (Arduino: Upload)
 
 ```powershell
-arduino-cli compile -b $fqbn --upload --port COM10 --build-path ".build" "./esp_wifi_template.ino" 2>&1 | Tee-Object -FilePath '.build\upload_log.txt'
+arduino-cli compile -b $fqbn --upload --port $port --build-path ".build" "./esp_wifi_template.ino" 2>&1 | Tee-Object -FilePath '.build\upload_log.txt'
 ```
 
 - Command Upload tự build lại (nếu cần) rồi nạp luôn — không cần chạy Verify trước.
 - Thành công: `Wrote ... bytes ... at 0x00010000` + `Hash of data verified.` + `Hard resetting via RTS pin...` (board tự chạy firmware mới).
-- Lỗi mở port ("could not open port"): chắc chắn không app nào đang giữ COM10 (đóng Serial Monitor/Teleplot trước khi nạp); kiểm tra port bằng `arduino-cli board list`.
+- Lỗi mở port ("could not open port"): chắc chắn không app nào đang giữ cổng COM ($port) (đóng Serial Monitor/Teleplot trước khi nạp); kiểm tra port bằng `arduino-cli board list`.
 
-### 2.3. Serial Monitor (COM10 @ 115200)
+### 2.3. Serial Monitor ($port @ 115200)
 
-- Trong VS Code: `Arduino: Open Serial Monitor` → chọn COM10, **115200**.
+- Trong VS Code: `Arduino: Open Serial Monitor` → chọn `$port`, **115200**.
 - Log của **app** ở **115200** (`THIoT_PFSerialTrace.h` → `SERIAL_BAUDRATE`); ROM/bootloader cũng in ở
   **115200**, nên đọc cả log boot lẫn log app ở cùng một mức baud.
 - Từ CLI (agent — thu log có giới hạn thời gian, không treo):
 
 ```powershell
 $p = Start-Process -FilePath 'C:\ArduinoCLI\arduino-cli.exe' `
-     -ArgumentList 'monitor','-p','COM10','-c','baudrate=115200','-q' `
+     -ArgumentList 'monitor','-p',$port,'-c','baudrate=115200','-q' `
      -RedirectStandardOutput "$PWD\.build\monitor_out.txt" -RedirectStandardError "$PWD\.build\monitor_err.txt" `
      -PassThru -NoNewWindow
 Start-Sleep -Seconds 15
@@ -78,7 +93,7 @@ Get-Content "$PWD\.build\monitor_out.txt"
 
 - `-q` chỉ in luồng dữ liệu (không TUI); thêm `--timestamp` để có mốc thời gian; `--describe` để xem cấu hình port.
 - Mở port sẽ toggle DTR/RTS → ESP32 reset → log bắt đầu từ bootloader (tốt để soi boot).
-- **Luôn kill monitor sau khi thu xong**: chỉ 1 tiến trình được giữ COM10, nếu không upload sẽ fail.
+- **Luôn kill monitor sau khi thu xong**: chỉ 1 tiến trình được giữ cổng COM ($port), nếu không upload sẽ fail.
 
 ### 2.4. OTA (nạp qua IP — không cần cáp USB)
 
@@ -145,7 +160,7 @@ Script tự: tìm `espota` (repo → `Documents\Arduino` → `%LOCALAPPDATA%\Ard
 1. Sửa code → Verify (exit 0 + storage summary) → Upload (hash verified) → Monitor 15s + đối chiếu checklist §3 → chỉ kết luận OK khi cả 3 bước đạt.
 2. Chỉ build ở sketch root chứa `esp_wifi_template.ino`; không dùng ESP-IDF tooling.
 3. Không đổi FQBN/board options/partition scheme nếu chưa được yêu cầu (phải khớp `.vscode/arduino.yaml`).
-4. Chỉ 1 tiến trình giữ COM10: đóng monitor/Teleplot trước khi upload; kill monitor ngay sau khi thu log.
+4. Chỉ 1 tiến trình giữ cổng COM ($port): đóng monitor/Teleplot trước khi upload; kill monitor ngay sau khi thu log.
 5. Lỗi upload kiểu not-in-sync/port busy → `arduino-cli board list`, đóng app đang giữ port, thử lại.
 6. Nghi cache sai → xóa `.build` hoặc thêm `--clean` (build lạnh lâu hơn); bình thường giữ incremental cho nhanh.
 7. Không cần cáp USB / board ở xa → dùng OTA (§2.4): Verify → `.\script\ota\Flash-OTA.ps1` → Monitor xác nhận. Nhớ OTA không nạp được bootloader/partition. Không kết nối được với board (đã reset mất WiFi / khác LAN) → UART luôn nạp được: `.clinerules/flash-device.md`.

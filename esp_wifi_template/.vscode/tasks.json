@@ -40,7 +40,7 @@
             "presentation": { "reveal": "always", "clear": true, "panel": "dedicated" }
         },
         {
-            "label": "Arduino: Upload (COM10)",
+            "label": "Arduino: Upload (UART)",
             "type": "shell",
             "command": "powershell.exe",
             "args": [
@@ -57,7 +57,7 @@
             "presentation": { "reveal": "always", "clear": true, "panel": "dedicated" }
         },
         {
-            "label": "Arduino: CLI Upload (COM10)",
+            "label": "Arduino: CLI Upload (UART)",
             "type": "shell",
             "command": "powershell.exe",
             "args": [
@@ -74,10 +74,18 @@
             "presentation": { "reveal": "always", "clear": true, "panel": "dedicated" }
         },
         {
-            "label": "Serial Monitor COM10 @115200",
+            "label": "Serial Monitor @115200 (UART)",
             "type": "shell",
-            "command": "C:\\ArduinoCLI\\arduino-cli.exe",
-            "args": ["monitor", "-p", "COM10", "-c", "baudrate=115200", "-q"],
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}\\script\\flash\\Monitor-Uart.ps1",
+                "-Seconds",
+                "0"
+            ],
             "options": { "cwd": "${workspaceFolder}" },
             "problemMatcher": [],
             "presentation": { "reveal": "always", "panel": "dedicated" }
@@ -159,7 +167,7 @@
             "presentation": { "reveal": "always", "clear": true, "panel": "dedicated" }
         },
         {
-            "label": "LittleFS: Build + Flash UART (COM10)",
+            "label": "LittleFS: Build + Flash UART",
             "type": "shell",
             "command": "powershell.exe",
             "args": [
@@ -172,8 +180,6 @@
                 "4MB",
                 "-Mode",
                 "uart",
-                "-ComPort",
-                "COM10",
                 "-Yes"
             ],
             "options": { "cwd": "${workspaceFolder}" },
@@ -202,6 +208,16 @@
             "options": { "cwd": "${workspaceFolder}" },
             "problemMatcher": [],
             "presentation": { "reveal": "always", "clear": true, "panel": "dedicated" }
+        },
+        {
+            "label": "Check: khong hardcode COM",
+            "type": "shell",
+            "command": "node",
+            "args": ["script/flash/check-com-literal.js", "--verbose"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "clear": true, "panel": "dedicated" }
         }
+
     ]
 }

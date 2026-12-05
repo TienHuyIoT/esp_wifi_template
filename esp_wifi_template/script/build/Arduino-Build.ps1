@@ -37,6 +37,9 @@ $ErrorActionPreference = 'Stop'
 # sketch root: file nay nam o <root>\script\build\
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
+# Cong COM: chi lay tu .vscode\arduino.yaml (hoac -Port) - khong hardcode. Resolver dung chung.
+. (Join-Path $PSScriptRoot '..\flash\ComPort.ps1')
+
 $ArduinoCli = if ($env:ARDUINO_CLI) { $env:ARDUINO_CLI } else { 'C:\ArduinoCLI\arduino-cli.exe' }
 if (-not (Test-Path -LiteralPath $ArduinoCli)) {
     $cmd = Get-Command $ArduinoCli -ErrorAction SilentlyContinue
@@ -52,7 +55,7 @@ function Get-SketchConfig {
         configuration = ''
         sketch        = 'esp_wifi_template.ino'
         output        = '.build'
-        port          = 'COM10'
+        port          = ''
     }
     $yaml = Join-Path $Root '.vscode\arduino.yaml'
     if (Test-Path -LiteralPath $yaml) {
@@ -74,6 +77,7 @@ function Get-SketchConfig {
 $cfg  = Get-SketchConfig -Root $Root
 $fqbn = if ($cfg.configuration) { "$($cfg.board):$($cfg.configuration)" } else { $cfg.board }
 if (-not $Port) { $Port = $cfg.port }
+if (-not $Port -and $Action -in @('upload', 'cliupload')) { $Port = Get-ConfiguredComPort -Root $Root }
 
 $buildPath  = [IO.Path]::GetFullPath((Join-Path $Root $cfg.output))
 $sketchPath = Join-Path $Root $cfg.sketch

@@ -46,7 +46,7 @@
 .EXAMPLE
     .\Flash-Littlefs.ps1 -Mode none                    # chi tao anh
     .\Flash-Littlefs.ps1                               # tao anh + nap OTA 192.168.3.102
-    .\Flash-Littlefs.ps1 -Mode uart -ComPort COM10      # tao anh + nap qua COM
+    .\Flash-Littlefs.ps1 -Mode uart                 # tao anh + nap qua COM (port tu arduino.yaml)
     .\Flash-Littlefs.ps1 -SkipBuild -Mode ota          # nap lai anh dang co
 #>
 [CmdletBinding()]
@@ -57,7 +57,7 @@ param(
     [ValidateSet('none', 'ota', 'uart')] [string] $Mode = 'ota',
     [string] $Ip = '192.168.3.102',
     [int]    $OtaPort = 3232,
-    [string] $ComPort = 'COM10',
+    [string] $ComPort = '',
     [int]    $Baud = 921600,
     [string] $FlashMode = 'dio',
     [switch] $SkipBuild,
@@ -67,6 +67,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Cong COM: chi lay tu .vscode\arduino.yaml (hoac -ComPort) - khong hardcode. Resolver dung chung.
+. (Join-Path $PSScriptRoot '..\flash\ComPort.ps1')
 
 if ($SkipBuild -and $Mode -eq 'none') {
     Write-Host 'XX  -SkipBuild voi -Mode none: khong co gi de lam.' -ForegroundColor Red
@@ -193,6 +196,7 @@ Write-Host "    Data      : $dataPath"
 Write-Host "    Image     : $outPath"
 Write-Host "    Mode      : $Mode"
 if ($Mode -eq 'ota')  { Write-Host "    Board IP  : $($Ip):$OtaPort (UDP, espota -s)" }
+if ($Mode -eq 'uart' -and -not $ComPort) { $ComPort = Get-ConfiguredComPort -Root $Root }
 if ($Mode -eq 'uart') { Write-Host "    COM       : $ComPort @ $Baud" }
 Write-Host ''
 

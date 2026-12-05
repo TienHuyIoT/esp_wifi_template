@@ -36,7 +36,7 @@ khi board vừa reset xong là **sai** — đã gặp thực tế này.
 
 ⚠️ `arduino-cli board list` có thể thấy **nhiều board**. Trước khi nạp phải chắc đúng board:
 `GET /get?param_wifi=device_info` → đúng thiết bị cần nạp. COM mặc định lấy từ `.vscode/arduino.yaml`
-(hiện `COM10`). **Đừng nạp mù theo IP.**
+**Đừng nạp mù theo IP.**
 
 ## 3. Đường ưu tiên — OTA
 
@@ -54,15 +54,15 @@ khi board vừa reset xong là **sai** — đã gặp thực tế này.
 
 ```powershell
 # kiểm tra cáp/port mà KHÔNG ghi gì (tự vào download mode, tự hard-reset)
-& "C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\esptool\esptool.exe" --chip esp32 --port COM10 --baud 921600 --before default_reset --after hard_reset flash_id
+& "C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\esptool\esptool.exe" --chip esp32 --port $port --baud 921600 --before default_reset --after hard_reset flash_id
 
 # nạp app (đường chuẩn, esptool tự đúng offset app0/app1)
-arduino-cli compile -b $fqbn --upload --port COM10 --build-path ".build" "./esp_wifi_template.ino"
-arduino-cli upload  -b $fqbn --port COM10 --build-path ".build" "./esp_wifi_template.ino"   # .bin có sẵn
+arduino-cli compile -b $fqbn --upload --port $port --build-path ".build" "./esp_wifi_template.ino"
+arduino-cli upload  -b $fqbn --port $port --build-path ".build" "./esp_wifi_template.ino"   # .bin có sẵn
 ```
 
 `$fqbn` = `board` + `configuration` nguyên chuỗi trong `.vscode/arduino.yaml`. Chỉ **một** tiến trình được
-giữ `COM10`: đóng Serial Monitor / Tera Term / Teleplot trước khi nạp.
+giữ cổng COM (`$port`): đóng Serial Monitor / Tera Term / Teleplot trước khi nạp.
 
 Nạp **full** (bootloader + partition + app, chỉ khi board trắng/partition hỏng): esptool với
 `.build\esp_wifi_template.ino.bootloader.bin` @`0x1000`, `.build\esp_wifi_template.ino.partitions.bin` @`0x8000`,
@@ -79,7 +79,7 @@ Phân vùng thật (theo `.vscode/arduino.yaml`, `FlashSize=4M`): `nvs 0x9000/0x
 $mk  = "C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\mklittlefs\mklittlefs.exe"
 $esp = "C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\esptool\esptool.exe"
 & $mk  -c .\data\ -d 0 -b 4096 -p 256 -s 0xF0000 .\littlefs.bin
-& $esp --chip esp32 --port COM10 --baud 921600 --before default_reset --after hard_reset `
+& $esp --chip esp32 --port $port --baud 921600 --before default_reset --after hard_reset `
   write_flash -z --flash_mode dio --flash_freq 80m --flash_size detect 0x310000 .\littlefs.bin
 ```
 

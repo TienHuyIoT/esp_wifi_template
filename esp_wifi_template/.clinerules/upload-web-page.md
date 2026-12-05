@@ -78,7 +78,7 @@ lại. Thứ tự ưu tiên đầy đủ, cách chẩn đoán và đường UART
 .\script\ota\Flash-OTA.ps1 -Build          # build + nạp app qua UDP 3232 (board 192.168.3.102)
 ```
 
-Chỉ dùng cáp COM10 (`arduino-cli compile --upload --port COM10`) khi OTA không dùng được, hoặc khi cần nạp
+Chỉ dùng cáp UART (`arduino-cli compile --upload --port $port`) khi OTA không dùng được, hoặc khi cần nạp
 bootloader/partition (OTA không làm được). Sau khi nạp: kiểm tra endpoint mới bằng
 `GET /get?param_wifi=<tên>` rồi mới kết luận. Chi tiết build/flash/monitor:
 `.clinerules/arduino-esp32-build-flash-monitor.md`.
