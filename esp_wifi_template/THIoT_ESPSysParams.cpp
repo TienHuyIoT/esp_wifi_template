@@ -51,10 +51,10 @@ const char espSysParamsDefault[] PROGMEM = R"=====(
         1234
     ],
     "sta":{        
-        "ip":"192.168.1.100",
-        "gw":"192.168.1.1",
+        "ip":"192.168.3.102",
+        "gw":"192.168.3.1",
         "sn":"255.255.255.0",
-        "dns":"192.168.1.1",
+        "dns":"8.8.8.8",
         "ssid":"",
         "psk":"",
         "hostname":"esp32template",
