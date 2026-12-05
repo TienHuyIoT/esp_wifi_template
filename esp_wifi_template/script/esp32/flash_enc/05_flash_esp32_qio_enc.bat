@@ -22,7 +22,7 @@ echo Development Mode
 :: Program plaintext image
 echo Program plaintext image
 
-esptool.py --chip esp32 --port COM%ComPort% --baud 921600 --before default_reset --after no_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size detect 0xe000 %otadata% 0x310000 %data%
+esptool.py --chip esp32 --port COM%ComPort% --baud 921600 --before default_reset --after no_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size detect 0xe000 %otadata% 0x290000 %data%
 
 :: Program encrypt image
 echo Program encrypt image
@@ -45,7 +45,7 @@ esptool.py --chip esp32 --port COM%ComPort% --baud 921600 --before default_reset
 :: Program encrypt image
 ::echo Program encrypt image
 
-::esptool.py --chip esp32 --port COM%ComPort% --baud 921600 --before default_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size detect 0xe000 %otadata% 0x1000 %bootloader_enc% 0x10000 %app_enc% 0x9000 %partition_enc% 0x310000 %data%
+::esptool.py --chip esp32 --port COM%ComPort% --baud 921600 --before default_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size detect 0xe000 %otadata% 0x1000 %bootloader_enc% 0x10000 %app_enc% 0x9000 %partition_enc% 0x290000 %data%
 :: End Release Mode
 :: ========================================================
 

@@ -13,7 +13,8 @@
    `data/<trang>.htm.gz` và giải nén phải khớp `data_org/<trang>.htm`.
 5. Trả editor về trạng thái khoá ban đầu (§3).
 
-Board mặc định `192.168.3.102:25130`, Basic auth `admin` / `25123`. **Không hỏi lại người dùng IP/tài khoản**
+Board mặc định `192.168.1.100:25130`, Basic auth `<user>` / `<pass>` (mặc định `admin` / `admin` theo
+`esp_system_params.txt` — **không** ghi mật khẩu thật vào tài liệu). **Không hỏi lại người dùng IP/tài khoản**
 cho board mặc định; chỉ đổi khi họ nói rõ board khác. IP board xem thêm bằng `arduino-cli board list`
 (mục `network`).
 
@@ -44,15 +45,15 @@ cho board mặc định; chỉ đổi khi họ nói rõ board khác. IP board xe
 | Tạo file/thư mục rỗng | `PUT /edit`, form `path=/<đường dẫn>` |
 | Đổi tên | `PUT /edit`, form `path=/<đích>` + `src=/<nguồn>` |
 | Xoá (LittleFS) | `DELETE /edit`, form `path=/<đường dẫn>` |
-| Xoá (SD) | `GET /edit_sdfs?remove25123=/<đường dẫn>&backup=false` |
+| Xoá (SD) | `GET /edit_sdfs?remove12345=/<đường dẫn>&backup=false` |
 | Liệt kê / dung lượng | `GET /edit?list=/` · `GET /edit?status=1` (LittleFS) · `GET /edit_sdfs?list=/` · `GET /edit_sdfs?status=1` (SD) |
 | Khoá / mở khoá ghi | `GET /get?param_wifi=editor_lock[&lock=0|1]` (dùng chung cho cả hai editor) |
 
 > **Hai editor độc lập** (`THIoT_ESPFSEditor.cpp` — `FS_EDITOR_SD_TYPE` → `_uri = "/edit_sdfs"`, còn lại `/edit` =
-> LittleFS). File log nằm trên SD (`/history_log.csv`, `/card_http_history_log1.csv`, `/pump_log_*`, …) **không**
+> LittleFS). File log nằm trên SD (`/LOG_TRACE.TXT`, `/DEBUG_TRACE.TXT`, …) **không**
 > thấy và không xoá được qua `/edit`. `DELETE /edit_sdfs` + form `path=` trả **404** vì `handleFileDelete()` đọc
 > `getParam("path", true)` (post param) mà request DELETE không mang body tới handler; đường xoá đúng là nhánh
-> legacy `GET /edit_sdfs?remove25123=<path>&backup=false` (gọi `_fs.remove()`).
+> legacy `GET /edit_sdfs?remove12345=<path>&backup=false` (gọi `_fs.remove()`).
 
 Middleware của editor: Basic auth (`authenticationCallBack`) + rate-limit **20 request/10 s**
 (`AsyncRateLimitMiddleware`) → nạp nhiều trang phải giãn nhịp (chờ ~700 ms/trang), gặp `429` thì chờ
@@ -75,7 +76,7 @@ Mặc định dùng **OTA qua IP** — không hỏi lại cách nạp, chỉ h�
 lại. Thứ tự ưu tiên đầy đủ, cách chẩn đoán và đường UART dự phòng: `.clinerules/flash-device.md`.
 
 ```powershell
-.\script\ota\Flash-OTA.ps1 -Build          # build + nạp app qua UDP 3232 (board 192.168.3.102)
+.\script\ota\Flash-OTA.ps1 -Build          # build + nạp app qua UDP 3232 (board 192.168.1.100)
 ```
 
 Chỉ dùng cáp UART (`arduino-cli compile --upload --port $port`) khi OTA không dùng được, hoặc khi cần nạp
@@ -87,7 +88,7 @@ bootloader/partition (OTA không làm được). Sau khi nạp: kiểm tra endpo
 
 1. **Hash trùng** sau khi nạp (bắt buộc, §1 bước 4).
 2. Kiểm tra tĩnh: `GET /<trang>.htm` → 200, không lỗi JS hiển nhiên.
-3. Cần kiểm tra render thật: Chrome headless + CDP, URL `http://admin:25123@<ip>:25130/<trang>.htm`, đọc DOM
+3. Cần kiểm tra render thật: Chrome headless + CDP, URL `http://<user>:<pass>@<ip>:25130/<trang>.htm`, đọc DOM
    và `Runtime.exceptionThrown` (xem §4 nếu headless không lên được cổng debug).
 4. Trang có endpoint mới của firmware thì kiểm tra endpoint trước (`GET /get?param_wifi=<tên>`) để biết board
    đã chạy firmware mới hay chưa — endpoint lạ trả về dòng echo `URI: /get … VALUE:…`.

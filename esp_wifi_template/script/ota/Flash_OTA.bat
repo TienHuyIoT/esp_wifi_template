@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-set "DEFIP=192.168.3.102"
+set "DEFIP=192.168.1.100"
 set "IP=%DEFIP%"
 set "OPTS="
 

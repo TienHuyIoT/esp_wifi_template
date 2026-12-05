@@ -9,7 +9,7 @@
     qua IP, khong can cam cap USB.
 
 .PARAMETER Ip
-    IP cua board. Mac dinh 192.168.3.102.
+    IP cua board. Mac dinh 192.168.1.100.
 
 .PARAMETER Port
     Cong OTA (UDP). Mac dinh 3232 (ArduinoOTA default).
@@ -38,13 +38,13 @@
 
 .EXAMPLE
     .\Flash-OTA.ps1
-    .\Flash-OTA.ps1 -Ip 192.168.3.102 -Build
+    .\Flash-OTA.ps1 -Ip 192.168.1.100 -Build
     .\Flash-OTA.ps1 -Target littlefs
     .\Flash-OTA.ps1 -OtaDebug -Timeout 60
 #>
 [CmdletBinding()]
 param(
-    [string] $Ip      = '192.168.3.102',
+    [string] $Ip      = '192.168.1.100',
     [int]    $Port    = 3232,
     [string] $Auth    = '',
     [string] $Bin     = '',
@@ -74,7 +74,7 @@ function Get-SketchConfig {
     param([string]$Root)
     $cfg = @{
         board         = 'espressif:esp32:esp32'
-        configuration = 'JTAGAdapter=default,PSRAM=disabled,PartitionScheme=web485_v2,CPUFreq=240,FlashMode=qio,FlashFreq=80,FlashSize=4M,UploadSpeed=921600,LoopCore=1,EventsCore=1,DebugLevel=none,EraseFlash=none'
+        configuration = 'JTAGAdapter=default,PSRAM=disabled,PartitionScheme=default,CPUFreq=240,FlashMode=qio,FlashFreq=80,FlashSize=4M,UploadSpeed=921600,LoopCore=1,EventsCore=1,DebugLevel=none,EraseFlash=none'
         sketch        = 'esp_wifi_template.ino'
         output        = '.build'
     }

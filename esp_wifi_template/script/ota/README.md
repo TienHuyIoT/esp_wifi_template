@@ -21,7 +21,7 @@ C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\espota.py
 Lệnh thô tương đương:
 
 ```powershell
-espota.exe -i 192.168.3.102 -p 3232 --auth= `
+espota.exe -i 192.168.1.100 -p 3232 --auth= `
   -f ".build\esp_wifi_template.ino.bin" -t 30 -r
 ```
 
@@ -46,7 +46,7 @@ espota.exe -i 192.168.3.102 -p 3232 --auth= `
 .\script\ota\Flash-OTA.ps1 -Build
 
 # Đổi IP / port / timeout
-.\script\ota\Flash-OTA.ps1 -Ip 192.168.3.150 -Port 3232 -Timeout 60
+.\script\ota\Flash-OTA.ps1 -Ip 192.168.1.150 -Port 3232 -Timeout 60
 
 # Nạp ảnh LittleFS
 .\script\ota\Flash-OTA.ps1 -Target littlefs
@@ -61,7 +61,7 @@ Hoặc chạy `script\ota\Flash_OTA.bat` rồi nhập IP theo hướng dẫn.
 
 | Tham số | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `-Ip` | `192.168.3.102` | IP board |
+| `-Ip` | `192.168.1.100` | IP board |
 | `-Port` | `3232` | UDP port OTA |
 | `-Auth` | rỗng | password OTA (firmware hiện chưa đặt) |
 | `-Bin` | `.build\esp_wifi_template.ino.bin` | file `.bin` cần nạp |

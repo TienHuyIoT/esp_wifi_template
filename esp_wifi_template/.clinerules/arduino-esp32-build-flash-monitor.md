@@ -10,15 +10,15 @@
 | Sketch | `esp_wifi_template.ino` tại sketch root (thư mục chứa repo); là **positional arg** — `--sketch` không hợp lệ |
 | CLI | `C:\ArduinoCLI\arduino-cli.exe` v1.5.2-rc.1 (cũng có trong PATH) |
 | Core | `espressif:esp32` 2.0.17 |
-| Port / baud | **lay tu `.vscode/arduino.yaml` -> `port:`** (nguon duy nhat) / `115200` |
+| Port / baud | **lấy từ `.vscode/arduino.yaml` → `port:`** (nguồn duy nhất; mặc định **để trống** — đặt bằng `script\flash\Set-ComPort.ps1` hoặc `$env:ESP_WIFI_COM`) / `115200` |
 | Build dir | `.build` (đã gitignore; chứa `.bin/.elf/.map` + cache incremental) |
 | Nguồn cấu hình | `.vscode/arduino.yaml` (extension `electropol-fr.arduino-vscode-ide-2026.9.5` đọc file này) |
-| Board IP (OTA) | `192.168.3.102`, UDP port `3232`, không password |
+| Board IP (OTA) | `${input:boardIp}` trong `.vscode/tasks.json` (mặc định `192.168.1.100`), UDP port `3232`, không password |
 
 FQBN đầy đủ (kèm board options — lấy nguyên chuỗi từ `.vscode/arduino.yaml`):
 
 ```powershell
-$fqbn = "espressif:esp32:esp32:JTAGAdapter=default,PSRAM=disabled,PartitionScheme=web485_v2,CPUFreq=240,FlashMode=qio,FlashFreq=80,FlashSize=4M,UploadSpeed=921600,LoopCore=1,EventsCore=1,DebugLevel=none,EraseFlash=none"
+$fqbn = "espressif:esp32:esp32:JTAGAdapter=default,PSRAM=disabled,PartitionScheme=default,CPUFreq=240,FlashMode=qio,FlashFreq=80,FlashSize=4M,UploadSpeed=921600,LoopCore=1,EventsCore=1,DebugLevel=none,EraseFlash=none"
 ```
 
 ⚠️ Port/FQBN luôn lấy từ `.vscode/arduino.yaml`. Extension truyền FQBN qua `-b "<fqbn:opt=val,...>"` (ghép config vào chuỗi FQBN), **không** dùng `--board-options`.
@@ -98,7 +98,7 @@ Get-Content "$PWD\.build\monitor_out.txt"
 ### 2.4. OTA (nạp qua IP — không cần cáp USB)
 
 > **Thứ tự ưu tiên khi nạp: OTA trước, UART khi OTA không tới được** — chẩn đoán, lệnh UART và offset
-> LittleFS `0x310000/0xF0000`: `.clinerules/flash-device.md`.
+> LittleFS `0x290000/0x160000`: `.clinerules/flash-device.md`.
 
 Firmware đã bật `OTA_ARDUINO_ENABLE 1` (`THIoT_ESPConfig.h`) và gọi `ArduinoOTA.begin()/handle()` (`THIoT_ESPWifiHandle.cpp`). Board lắng nghe gói mời OTA trên **UDP port 3232**, hiện **chưa đặt password** (`ArduinoOTA.setPassword` còn comment) → `--auth=` bỏ trống.
 
@@ -114,7 +114,7 @@ C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\espota.py  
 ```powershell
 .\script\ota\Flash-OTA.ps1              # nạp .build\esp_wifi_template.ino.bin đang có
 .\script\ota\Flash-OTA.ps1 -Build       # build lại (KHÔNG --clean) rồi nạp
-.\script\ota\Flash-OTA.ps1 -Ip 192.168.3.150 -Timeout 60   # đổi IP / timeout
+.\script\ota\Flash-OTA.ps1 -Ip 192.168.1.150 -Timeout 60   # đổi IP / timeout
 .\script\ota\Flash-OTA.ps1 -Target littlefs                # nạp ảnh LittleFS (-s)
 .\script\ota\Flash-OTA.ps1 -Bin .\script\esp32\flash_raw\bin\app.bin   # chỉ định file .bin cụ thể
 .\script\ota\Flash-OTA.ps1 -OtaDebug                       # bật -d của espota
@@ -126,7 +126,7 @@ Script tự: tìm `espota` (repo → `Documents\Arduino` → `%LOCALAPPDATA%\Ard
 
 ```powershell
 & "$env:USERPROFILE\Documents\Arduino\hardware\espressif\esp32\tools\espota.exe" `
-  -i 192.168.3.102 -p 3232 --auth= -f ".build\esp_wifi_template.ino.bin" -t 30 -r
+  -i 192.168.1.100 -p 3232 --auth= -f ".build\esp_wifi_template.ino.bin" -t 30 -r
 ```
 
 - `-i` IP board · `-p` UDP port OTA (3232) · `-f` file `.bin` · `-t` timeout mỗi gói · `-r` tiến độ · `-s` = LittleFS · `-d` = debug.
@@ -173,7 +173,7 @@ Script tự: tìm `espota` (repo → `Documents\Arduino` → `%LOCALAPPDATA%\Ard
 3. `data/` là bản đã deploy, `data_org/` là nguồn; trang được phục vụ từ `.htm.gz` qua `serveStatic` (tự thêm `Content-Encoding: gzip`).
 4. `mystyle.css` là stylesheet dùng chung lâu đời; các trang mới (`update.htm`, `ws_console.htm`, `home.htm`) tự chứa CSS theo design token trong trang.
 5. Sau khi nạp phải **Ctrl+F5** — trình duyệt giữ cache bản cũ.
-6. Thiết bị `192.168.3.102:25130` (basic auth `admin/25123`) có lúc **từ chối kết nối TCP** vài chục giây; lỗi mạng thoáng qua không kết luận là lỗi trang.
+6. Thiết bị `192.168.1.100:25130` (basic auth `<user>/<pass>`) có lúc **từ chối kết nối TCP** vài chục giây; lỗi mạng thoáng qua không kết luận là lỗi trang.
 7. Sửa web UI không cần build firmware — chỉ gzip lại `data/*.gz` rồi nạp qua `POST /edit` (xem `.clinerules/upload-web-page.md`); chỉ dựng lại toàn bộ ảnh LittleFS khi thật cần (xem `.clinerules/flash-device.md`).
 8. `home.htm` / `home_user.htm`: **KHÔNG tự động kết nối lại** khi mất socket — đây là thiết kế, không phải lỗi. Thiết bị chỉ phục vụ **2 WebSocket**; client thứ 3 xuất hiện thì thiết bị chủ động ngắt client đầu tiên, nên nếu trang tự reconnect các client sẽ giành socket của nhau. Mất kết nối ⇒ hiện "Đứt Kết Nối", đóng luôn `/events` và chờ người dùng F5. Watchdog chỉ kết luận "mất kết nối" **sau khi đã nhận frame `Page=1`** (nhịp ~2.4 s); trang chi tiết có thể im lặng hợp lệ nên không bị tính. **Đừng thêm lại logic reconnect.**
 

@@ -9,7 +9,7 @@
 
 ## 1. Thứ tự ưu tiên (bắt buộc)
 
-1. **OTA qua IP trước** — board `192.168.3.102`, ArduinoOTA trên **UDP 3232**, không password.
+1. **OTA qua IP trước** — board `192.168.1.100`, ArduinoOTA trên **UDP 3232**, không password.
 2. **Không kết nối được với board → UART.** Khi đó khả năng cao board đã **reset (mất cấu hình WiFi)**
    hoặc **không vào được local network** (khác subnet / AP / router chặn). UART **luôn luôn nạp được** vì
    esptool điều khiển chân **RST/DTR** để đưa ESP32 vào chế độ program — không phụ thuộc app đang chạy,
@@ -21,7 +21,7 @@ khi nạp app (board sẽ khởi động lại, trạm đang chạy) — và b�
 ## 2. Chẩn đoán chọn đường nạp (chỉ đọc)
 
 ```powershell
-ping 192.168.3.102 -n 2                            # board còn trong LAN?
+ping 192.168.1.100 -n 2                            # board còn trong LAN?
 & 'C:\ArduinoCLI\arduino-cli.exe' board list       # có cổng `network` của IP đó? có COM nào?
 ```
 
@@ -69,26 +69,26 @@ Nạp **full** (bootloader + partition + app, chỉ khi board trắng/partition 
 `<core>\tools\partitions\boot_app0.bin` @`0xe000`, `.build\esp_wifi_template.ino.bin` @`0x10000`
 (`--flash_mode qio --flash_freq 80m` cho khớp FQBN).
 
-### ⚠️ LittleFS (4 MB): offset `0x310000`, size `0xF0000`
+### ⚠️ LittleFS (4 MB, `PartitionScheme=default`): offset `0x290000`, size `0x160000`
 
-Phân vùng thật (theo `.vscode/arduino.yaml`, `FlashSize=4M`): `nvs 0x9000/0x5000` ·
-`otadata 0xe000/0x2000` · `app0 0x10000/0x180000` (1.5 MB) · `app1 0x190000/0x180000` (1.5 MB) ·
-**`spiffs 0x310000/0xF0000`** (960 KB). Board báo `totalBytes` = 983.040 = `0xF0000`.
+Phân vùng thật (theo `.vscode/arduino.yaml`, `PartitionScheme=default`, `FlashSize=4M`): `nvs 0x9000/0x5000` ·
+`otadata 0xe000/0x2000` · `app0 0x10000/0x140000` (1,25 MB) · `app1 0x150000/0x140000` (1,25 MB) ·
+**`spiffs 0x290000/0x160000`** (1,375 MB) · `coredump 0x3F0000/0x10000`. Ảnh FS phải đúng
+1.441.792 B = `0x160000` (nếu thấy 983.040 B là ảnh theo layout cũ → sai offset).
 
 ```powershell
-$mk  = "C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\mklittlefs\mklittlefs.exe"
-$esp = "C:\Users\HUY-GAMING\Documents\Arduino\hardware\espressif\esp32\tools\esptool\esptool.exe"
-& $mk  -c .\data\ -d 0 -b 4096 -p 256 -s 0xF0000 .\littlefs.bin
-& $esp --chip esp32 --port $port --baud 921600 --before default_reset --after hard_reset `
-  write_flash -z --flash_mode dio --flash_freq 80m --flash_size detect 0x310000 .\littlefs.bin
+.\script\littlefs_gen\mklittlefs.exe -c .\data\ -d 0 -b 4096 -p 256 -s 0x160000 .\littlefs.bin
+.\script\esptool.exe --chip esp32 --port $port --baud 921600 --before default_reset --after hard_reset `
+  write_flash -z --flash_mode dio --flash_freq 80m --flash_size detect 0x290000 .\littlefs.bin
 ```
 
-`script\esp32\flash_raw\` là bộ ảnh gốc **đúng layout này**: `bin\partitions.csv` (app0 `0x10000`,
-app1 `0x190000`, spiffs `0x310000/0xF0000`), `bin\littlefs.bin` = 983.040 B = `0xF0000`,
-`bin\app.bin` = 1.027.792 B. `flash_esp32_qio.bat` ghi boot_app0 `0xe000` · bootloader `0x1000` · app
-`0x10000` · partition `0x8000` · LittleFS `0x310000` → **offset đúng cho layout 4 MB**; chỉ vướng `set /p`
-hỏi COM nên không tự động hoá được (nạp tay bằng esptool như trên). Nạp FS thì ưu tiên OTA `-Target littlefs`
+Nguồn chuẩn: `script\littlefs_gen\Flash-Littlefs.ps1` (`-Mem 4MB`, mặc định) — bảng offset/size nằm trong
+script và tự kiểm tra lại kích thước ảnh sau khi tạo. Nạp FS thì ưu tiên OTA `-Target littlefs`
 (board tự biết phân vùng).
+
+Các thư mục `script\esp32\flash_enc|flash_raw|esp8266` **không ship** `app.bin` / `littlefs.bin` /
+`partitions.bin` nữa (binary sản phẩm không được đưa vào repo công khai) — chỉ giữ `bootloader_qio_80m.bin`
+và `boot_app0.bin`; các `.bat` trong đó chỉ dùng được sau khi tự build lại `app.bin` / `littlefs.bin`.
 
 ## 5. Sau khi nạp — bắt buộc kiểm chứng
 
@@ -104,5 +104,5 @@ hỏi COM nên không tự động hoá được (nạp tay bằng esptool như 
 | --- | --- |
 | Một trang web trong `data_org/` | **Không flash** — nạp qua `POST /edit` (rule `.clinerules/upload-web-page.md`) |
 | App (C++/endpoint/handler) | OTA trước, UART khi OTA không tới |
-| LittleFS dựng lại | OTA `-Target littlefs`, UART chỉ khi buộc (0x310000) |
+| LittleFS dựng lại | OTA `-Target littlefs`, UART chỉ khi buộc (0x290000) |
 | Bootloader / partition table, board trắng | UART (esptool) |

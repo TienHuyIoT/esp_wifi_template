@@ -64,7 +64,7 @@ function Get-SketchConfig {
             elseif ($line -match '^\s*configuration:\s*(.+?)\s*$') { $cfg.configuration = $Matches[1] }
             elseif ($line -match '^\s*sketch:\s*(.+?)\s*$')        { $cfg.sketch        = $Matches[1] }
             elseif ($line -match '^\s*output:\s*(.+?)\s*$')        { $cfg.output        = $Matches[1] }
-            elseif ($line -match '^\s*port:\s*(.+?)\s*$')          { $cfg.port          = $Matches[1] }
+            elseif ($line -match '^\s*port:\s*(.*?)\s*$')          { $cfg.port          = $Matches[1].Trim().Trim('"').Trim("'") }
         }
         Write-Host '    (config lay tu .vscode\arduino.yaml)' -ForegroundColor DarkGray
     }

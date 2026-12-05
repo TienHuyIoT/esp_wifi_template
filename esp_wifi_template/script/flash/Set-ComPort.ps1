@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Doi cong COM cho web485_v3 bang cach sua DUNG 1 dong 'port:' trong .vscode\arduino.yaml.
+    Doi cong COM cho esp_wifi_template bang cach sua DUNG 1 dong 'port:' trong .vscode\arduino.yaml.
 
 .DESCRIPTION
     Cong COM chi ton tai o mot noi: .vscode\arduino.yaml ('port:'). Tat ca task VS Code,

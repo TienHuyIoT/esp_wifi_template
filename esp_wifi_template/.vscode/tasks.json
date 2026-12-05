@@ -2,6 +2,15 @@
     // esp_wifi_template - Build & Flash (Arduino CLI)
     // Ctrl+Shift+B de chay task mac dinh.
     "version": "2.0.0",
+    // IP board cho cac task OTA: doi 1 lan o day (hoac sua default ben duoi).
+    "inputs": [
+        {
+            "id": "boardIp",
+            "type": "promptString",
+            "description": "IP board (OTA, UDP 3232)",
+            "default": "192.168.1.100"
+        }
+    ],
     "tasks": [
         {
             "label": "Arduino: Verify",
@@ -91,7 +100,7 @@
             "presentation": { "reveal": "always", "panel": "dedicated" }
         },
         {
-            "label": "OTA (build + flash qua IP 192.168.3.102)",
+            "label": "OTA (build + flash qua IP)",
             "type": "shell",
             "command": "powershell.exe",
             "args": [
@@ -101,7 +110,7 @@
                 "-File",
                 "${workspaceFolder}\\script\\ota\\Flash-OTA.ps1",
                 "-Ip",
-                "192.168.3.102",
+                "${input:boardIp}",
                 "-Build"
             ],
             "options": { "cwd": "${workspaceFolder}" },
@@ -119,7 +128,7 @@
                 "-File",
                 "${workspaceFolder}\\script\\ota\\Flash-OTA.ps1",
                 "-Ip",
-                "192.168.3.102"
+                "${input:boardIp}"
             ],
             "options": { "cwd": "${workspaceFolder}" },
             "problemMatcher": [],
@@ -145,7 +154,7 @@
             "presentation": { "reveal": "always", "clear": true, "panel": "dedicated" }
         },
         {
-            "label": "LittleFS: Build + Flash OTA (192.168.3.102)",
+            "label": "LittleFS: Build + Flash OTA",
             "type": "shell",
             "command": "powershell.exe",
             "args": [
@@ -159,7 +168,7 @@
                 "-Mode",
                 "ota",
                 "-Ip",
-                "192.168.3.102",
+                "${input:boardIp}",
                 "-Yes"
             ],
             "options": { "cwd": "${workspaceFolder}" },
@@ -202,7 +211,7 @@
                 "-Mode",
                 "ota",
                 "-Ip",
-                "192.168.3.102",
+                "${input:boardIp}",
                 "-Yes"
             ],
             "options": { "cwd": "${workspaceFolder}" },

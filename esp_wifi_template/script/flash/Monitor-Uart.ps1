@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Thu log serial web485_v3 qua UART. Cong COM lay tu .vscode\arduino.yaml.
+    Thu log serial esp_wifi_template qua UART. Cong COM lay tu .vscode\arduino.yaml.
 
 .DESCRIPTION
     Khong hardcode COMx: port duoc resolve boi script\flash\ComPort.ps1.

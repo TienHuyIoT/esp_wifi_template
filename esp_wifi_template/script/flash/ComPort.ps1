@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Resolver cong COM dung chung cho web485_v3 (nguon duy nhat: .vscode\arduino.yaml).
+    Resolver cong COM dung chung cho esp_wifi_template (nguon duy nhat: .vscode\arduino.yaml).
 
 .DESCRIPTION
     Khong hardcode COMx o bat ky script / tai lieu nao. Thu tu uu tien:
       1. -ComPort <COMx>        tham so goi (override 1 lan)
-      2. $env:WEB485_COM        bien moi truong (override 1 lan, khong sua file)
+      2. $env:ESP_WIFI_COM        bien moi truong (override 1 lan, khong sua file)
       3. .vscode\arduino.yaml   truong 'port:'  <-- NGUON DUY NHAT
       4. -AllowAuto             CHI khi co dung 1 cong serial (uu tien USB); >=2 cong => tu choi doan
     Khong tim duoc => throw kem danh sach cong dang co (hoac tra '' khi -Quiet).

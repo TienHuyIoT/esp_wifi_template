@@ -7,7 +7,7 @@
     dung SAI offset/size (ghi 0x290000, anh 0x170000 - nam trong app0) va hoi COM bang
     set /p nen khong tu dong hoa duoc. Script nay:
       1. mklittlefs: data\ -> <OutFile> voi DUNG size partition spiffs
-         (16MB: 0x610000/0x9D0000 - 4MB: 0x310000/0xF0000, lay tu
+         (16MB: 0x610000/0x9D0000 - 4MB: 0x290000/0x160000, lay tu
          script\release\release-config.json, fallback hardcode).
       2. Verify anh: size, superblock "littlefs", block_size/block_count, ten file web
          trong anh, SHA-256.
@@ -15,7 +15,7 @@
          (script\esptool.exe @ offset spiffs). Thu tu uu tien: .clinerules/flash-device.md.
 
     LUU Y: nap FS THAY ca phan vung LittleFS => mat moi file sinh tren thiet bi
-    (log, server1_info.txt, card_http_history_log*.csv ...). Chi nap khi can.
+    (esp_system_params.txt, LOG_TRACE.TXT ...). Chi nap khi can.
 
 .PARAMETER Mem
     16MB (mac dinh, board moi) hoac 4MB (board cu) - quyet dinh offset/size cua spiffs.
@@ -45,17 +45,17 @@
 
 .EXAMPLE
     .\Flash-Littlefs.ps1 -Mode none                    # chi tao anh
-    .\Flash-Littlefs.ps1                               # tao anh + nap OTA 192.168.3.102
+    .\Flash-Littlefs.ps1                               # tao anh + nap OTA 192.168.1.100
     .\Flash-Littlefs.ps1 -Mode uart                 # tao anh + nap qua COM (port tu arduino.yaml)
     .\Flash-Littlefs.ps1 -SkipBuild -Mode ota          # nap lai anh dang co
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('16MB', '4MB')] [string] $Mem = '16MB',
+    [ValidateSet('16MB', '4MB')] [string] $Mem = '4MB',
     [string] $DataDir = 'data',
     [string] $OutFile = '.build\littlefs.bin',
     [ValidateSet('none', 'ota', 'uart')] [string] $Mode = 'ota',
-    [string] $Ip = '192.168.3.102',
+    [string] $Ip = '192.168.1.100',
     [int]    $OtaPort = 3232,
     [string] $ComPort = '',
     [int]    $Baud = 921600,
@@ -154,10 +154,10 @@ $PackScript = Join-Path $Root 'script\littlefs_gen\00_pack_web_page.ps1'
 # Nguon chan ly: script\release\release-config.json (memories[].expectedSpiffs).
 # Fallback theo .clinerules/flash-device.md:
 #   16MB (app3M_spiffs9M_16MB): spiffs 0x610000 / 0x9D0000 (10.289.152 B)
-#    4MB (web485_v2)          : spiffs 0x310000 / 0xF0000  (983.040 B)
+#    4MB (default)            : spiffs 0x290000 / 0x160000 (1.441.792 B)
 $layouts = @{
     '16MB' = @{ Offset = '0x610000'; Size = '0x9D0000' }
-    '4MB'  = @{ Offset = '0x310000'; Size = '0xF0000' }
+    '4MB'  = @{ Offset = '0x290000'; Size = '0x160000' }
 }
 $layoutSource = 'hardcode'
 $configPath = Join-Path $Root 'script\release\release-config.json'
@@ -301,7 +301,7 @@ if ($Mode -ne 'none') {
     if (-not $Yes) {
         Write-Host ''
         Write-Warn 'Nap FS THAY TOAN BO phan vung LittleFS tren board:'
-        Write-Host '     moi file sinh tren thiet bi (log, server1_info.txt, card_http_history_log*.csv ...) se MAT.' -ForegroundColor Yellow
+        Write-Host '     moi file sinh tren thiet bi (esp_system_params.txt, LOG_TRACE.TXT ...) se MAT.' -ForegroundColor Yellow
         $ans = Read-Host 'Tiep tuc nap? (y/N)'
         if ($ans -notmatch '^(y|Y)(es|ES)?$') { Write-Warn 'Da huy nap (khong ghi gi len board).'; exit 0 }
     }
@@ -311,7 +311,7 @@ if ($Mode -ne 'none') {
         Write-Step "Nap OTA qua IP $($Ip):$OtaPort (espota -s)"
         # Truyen -Bin TUONG MINH: neu de Flash-OTA.ps1 tu tim, no se chon file
         # littlefs*.bin MOI NHAT theo mtime trong script\littlefs_gen / script\bin
-        # (co the la anh sai size 0x170000 hoac anh 0xF0000 cua board 4MB).
+        # (co the la anh sai size 0x170000 hoac anh 0x160000 cua board 4MB).
         $otaArgs = @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $OtaScript,
             '-Target', 'littlefs', '-Bin', $outPath, '-Ip', $Ip, '-Port', "$OtaPort"
