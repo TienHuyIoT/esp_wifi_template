@@ -128,11 +128,10 @@ public:
         SD_FORMAT_TYPE,
         HTTP_API_REQUEST_ERROR,
         HEAP_MEM_LOW_TYPE,
-        LOG_5T_SETTING_TYPE,
+        WEB_SETTING_TYPE,
         SNTP_TIMEOUT_TYPE,
         LOG_TRACE_QUEUE_TYPE,
         I2C_SYNC_TYPE,
-        PUMP_LOG_TYPE,
         RESET_REASON_TYPE_MAX
     } resetSource_t;
 private:

@@ -49,10 +49,10 @@ esp_vfs_fat_sdmmc_mount_config_t mount_config = {
 #define LINKED_LIST_HELD_ALERT_MS           (30U * 1000U)
 
 /* Monitor log rate limit: while an alert condition stays true the in-tree monitor runs once per
- * i2c_data iteration (about every 1-2 s, driven by the pump/card report tickers) and every dump
- * writes ~10 records into /LOG_TRACE.TXT - including the very file whose lock row the dump is
- * reporting.  The condition itself is still evaluated on every iteration; only the report is
- * written at most once per this interval (first alert logs immediately). */
+ * caller iteration (every 1-2 s) and every dump writes ~10 records into /LOG_TRACE.TXT - including
+ * the very file whose lock row the dump is reporting.  The condition itself is still evaluated on
+ * every iteration; only the report is written at most once per this interval (first alert logs
+ * immediately). */
 #define LINKED_LIST_ALERT_LOG_INTERVAL_MS   (5U * 1000U)
 
 /* Why a take()/give() failed.  take()/give() keep returning bool for the existing call

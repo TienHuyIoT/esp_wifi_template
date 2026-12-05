@@ -53,12 +53,11 @@ const char * const reset_reason_type[] PROGMEM {
 /*13*/ "SD_FORMAT_TYPE",
 /*14*/ "HTTP_API_REQUEST_ERROR",
 /*15*/ "HEAP_MEM_LOW_TYPE",
-/*16*/ "LOG_5T_SETTING_TYPE",
+/*16*/ "WEB_SETTING_TYPE",
 /*17*/ "SNTP_TIMEOUT_TYPE",
 /*18*/ "LOG_TRACE_QUEUE_TYPE",
 /*19*/ "I2C_SYNC_TYPE",
-/*20*/ "PUMP_LOG_TYPE",
-/*21*/ "RESET_REASON_TYPE_MAX"
+/*20*/ "RESET_REASON_TYPE_MAX"
 };
 
 ESPSoftReset::ESPSoftReset(/* args */)

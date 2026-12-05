@@ -38,15 +38,15 @@ Download a file
 http://192.168.1.102:25130/edit_sdfs?download=/2023/12/20231207.csv
 
 Creation a folder
-http://192.168.1.102:25130/edit_sdfs?mkdir25123=/2023/12
+http://192.168.1.102:25130/edit_sdfs?mkdir12345=/2023/12
 
 Delete File or Folder with backup
-http://192.168.1.102:25130/edit_sdfs?remove25123=/2023/12/20231207.csv
-http://192.168.1.102:25130/edit_sdfs?rmdir25123=/2023/12
+http://192.168.1.102:25130/edit_sdfs?remove12345=/2023/12/20231207.csv
+http://192.168.1.102:25130/edit_sdfs?rmdir12345=/2023/12
 
 Delete File or Folder without backup
-http://192.168.1.102:25130/edit_sdfs?remove25123=/2023/12/20231207.csv&backup=false
-http://192.168.1.102:25130/edit_sdfs?rmdir25123=/2023/12&backup=false
+http://192.168.1.102:25130/edit_sdfs?remove12345=/2023/12/20231207.csv&backup=false
+http://192.168.1.102:25130/edit_sdfs?rmdir12345=/2023/12&backup=false
 
 Request to edit file from sd card
 method get
@@ -103,7 +103,7 @@ update.htm
 #define EDITOR_DOWNLOAD_FILE_LIMIT          0
 #define EDITOR_DOWNLOAD_CLIENT_MAX          8U    /* W1/M2: cap of the download bookkeeping list */
 #define EDITOR_LIST_CTX_MAX                 2U    /* W2/C2 + 2026-10-15: max concurrent chunked listings.
-                                                     * Measured on 192.168.3.102 (SD root, 172 entries):
+                                                     * Measured on the reference board (SD root, 172 entries):
                                                      * 1 stream = 5/5 OK, 2 = 10/10 OK, 3 = 9/15 OK, 4 = 1/12 OK.
                                                      * From 3 streams up several responses are reset mid-stream at the
                                                      * same instant (~1.4 KB sent, free heap still ~96 KB, no abort() in
@@ -115,10 +115,6 @@ update.htm
 #define EDITOR_DOWNLOAD_COUNTER_RESET_TIMEOUT 10000U   /* ms */
 #define EDITOR_DOWNLOAD_TIMEOUT_LIMIT       (60 * 60000U)  /* ms */
 #define EDITOR_DOWNLOAD_TIMEOUT_INIT        30000  /* ms */
-
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1) 
-typedef std::function<bool(const char*)> semaphoreFunction;
-#endif
 
 class ESPFSEditor;
 
@@ -167,10 +163,6 @@ class ESPFSEditor: public AsyncWebHandler {
     ESPFSEditor& onProgress(THandlerFunction_Progress fn);
     ESPFSEditor& onStatus(fs_status fn);
     ESPFSEditor& setAuthentication(const char *username, const char *password){  _username = String(username);_password = String(password); return *this; };
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1) 
-    ESPFSEditor& onSemaphoreTake(semaphoreFunction fn) { _semaphoreTakeCallback = fn;  return *this;}
-    ESPFSEditor& onSemaphoreGive(semaphoreFunction fn) { _semaphoreGiveCallback = fn;  return *this;}
-#endif
     virtual void handleRequest(AsyncWebServerRequest *request) override final;
     virtual void handleUpload(AsyncWebServerRequest *request, const String& filename, size_t index, uint8_t *data, size_t len, bool final) override final;
     virtual bool canHandle(AsyncWebServerRequest *request) const override final;
@@ -215,10 +207,6 @@ class ESPFSEditor: public AsyncWebHandler {
     const char* _pathPage;
     fs_status _status_callback;
     THandlerFunction_Progress _progress_callback;
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1) 
-    semaphoreFunction _semaphoreTakeCallback;
-    semaphoreFunction _semaphoreGiveCallback;
-#endif
     void handleStatus(AsyncWebServerRequest *request);
     void handleFileList(AsyncWebServerRequest *request);
     void handleFileCreate(AsyncWebServerRequest *request);

@@ -29,28 +29,8 @@
 
 #define LOG_TRACE_WRITE_RETRY_CNT       5U
 #define LOG_TRACE_TASK_QUEUE_TIMEOUT_MS 30000U
-/* Buffer of one printfTo() record: a pump total log line is ~110 characters. */
+/* Buffer of one printfTo() record: a log line is ~110 characters. */
 #define LOG_TRACE_WRITE_BUFFER_LENGTH   256U
-
-// Helper function to get the path for pump log total
-String getPumpLogTotalPath(FS *fs, esp_rtc_time_t *rtc) {
-    char dayPath[PUMP_LOG_TOTAL_PATH_LENGTH_MAX];
-    snprintf(dayPath, PUMP_LOG_TOTAL_PATH_LENGTH_MAX, "/%04u/%02u/%04u%02u%02u.csv", rtc->year, rtc->mon, rtc->year, rtc->mon, rtc->mday);
-    
-    char folderPath[PUMP_LOG_FOLDER_PATH_LENGTH];
-    snprintf(folderPath, PUMP_LOG_FOLDER_PATH_LENGTH, "/%04u", rtc->year);
-    if (!fs->exists(folderPath)) {
-        LOG_TRACE_TAG_CONSOLE("mkdir %s", folderPath);
-        fs->mkdir(folderPath);
-    }
-
-    snprintf(folderPath, PUMP_LOG_FOLDER_PATH_LENGTH, "/%04u/%02u", rtc->year, rtc->mon);
-    if (!fs->exists(folderPath)) {
-        LOG_TRACE_TAG_CONSOLE("mkdir %s", folderPath);
-        fs->mkdir(folderPath);
-    }
-    return String(dayPath);
-}
 
 #define LOG_TRACE_WDT_ENABLE            0
 

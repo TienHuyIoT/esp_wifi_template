@@ -30,7 +30,7 @@ const char *const page_type_str[] PROGMEM{
     "P_NULL",
     "P_HOME",
     "P_INDEX",
-    "P_CARD_READER",
+    "P_APP",
     "P_WS_CONSOLE"};
 
 const char* wsUrl = "/ws";
@@ -196,13 +196,6 @@ void ESPWebsocket::intervalCleanUpClients()
             ticker_begin(&_evConnectionInhibit, ASYNC_EV_DISCONNECT_DELAY);
         }
         else {
-#if (defined RS485_FRAME_MASTER_HANDLER) && (RS485_FRAME_MASTER_HANDLER == 1)
-            if (pageIndexConnected(P_CARD_READER) != 0) {
-                String socketNum = "{\"page\":100,\"socket_num\":" + String(ws_cnt) + "}";
-                pageTypeSend(nullptr, (char*)socketNum.c_str(), P_CARD_READER);
-                // _asyncWs.textAll("{\"page\":100,\"socket_num\":" + String(ws_cnt) + "}");
-            }
-#endif
             if (ws_cnt > NUM_WS_CONNECTION_MAX) {
                 WS_TRACE_TAG_LOG("shall close 1/%u connection of the oldest client", ws_cnt);
                 _asyncWs.cleanupClients(NUM_WS_CONNECTION_MAX);
@@ -371,7 +364,6 @@ void ESPWebsocket::disconnect(uint8_t ws_index)
     _asyncWs.close(_ws_connection[ws_index].ws_num);
     _ws_connection[ws_index].status = ASYNC_WS_DISCONNECT;
     _ws_connection[ws_index].ws_num = 0;
-    _ws_connection[ws_index].pump = 0;
     _ws_connection[ws_index].page = P_NULL;
     _ws_connection[ws_index].home_seen = 0;
     _ws_connection[ws_index].timestamp = millis();
@@ -387,7 +379,6 @@ void ESPWebsocket::connectionEstablish(uint8_t ws_num)
             WS_TAG_CONSOLE("Added _ws_connection[%u].ws_num = %u", i, ws_num);
             _ws_connection[i].status = ASYNC_WS_CONNECTED;
             _ws_connection[i].ws_num = ws_num;
-            _ws_connection[i].pump = 0;
             _ws_connection[i].page = P_NULL;
             _ws_connection[i].home_seen = 0;
             _ws_connection[i].timestamp = millis();
@@ -406,7 +397,6 @@ void ESPWebsocket::connectionRemove(uint8_t ws_num)
             WS_TAG_CONSOLE("Remove _ws_connection[%u] = %u", i, ws_num);
             _ws_connection[i].status = ASYNC_WS_DISCONNECT;
             _ws_connection[i].ws_num = 0;
-            _ws_connection[i].pump = 0;
             _ws_connection[i].page = P_NULL;
             _ws_connection[i].home_seen = 0;
             _ws_connection[i].timestamp = millis();
@@ -421,7 +411,6 @@ void ESPWebsocket::connectionClean()
     {
         _ws_connection[i].status = ASYNC_WS_DISCONNECT;
         _ws_connection[i].ws_num = 0;
-        _ws_connection[i].pump = 0;
         _ws_connection[i].page = P_NULL;
         _ws_connection[i].home_seen = 0;
         _ws_connection[i].timestamp = millis();
@@ -545,20 +534,6 @@ void ESPWebsocket::pageTypeUpdate(uint8_t ws_num, ws_page_connect_t Page)
     }
 }
 
-/*  Brief: update pump corresponding with socket */
-void ESPWebsocket::pumpIdUpdate(uint8_t ws_num, uint8_t Pump)
-{
-    for (uint8_t i = 0; i < NUM_WS_CONNECTION_MAX; i++)
-    {
-        if (clientIdIsConnected(i) && clientIdGet(i) == ws_num)
-        {
-            _ws_connection[i].pump = Pump;
-            WS_TAG_CONSOLE("_ws_connection[%u].pump = %u", i, Pump);
-            break;
-        }
-    }
-}
-
 bool ESPWebsocket::isPageType(uint8_t ws_num, ws_page_connect_t Page) {
     bool status = false;
     int8_t index = socketIndex(ws_num);
@@ -605,11 +580,6 @@ uint8_t ESPWebsocket::pageTypeGet(uint8_t index)
 uint8_t ESPWebsocket::clientIdGet(uint8_t index)
 {
     return _ws_connection[index].ws_num;
-}
-
-uint8_t ESPWebsocket::pumpIdGet(uint8_t index)
-{
-    return _ws_connection[index].pump;
 }
 
 /*  Brief: send data corresponding with page */

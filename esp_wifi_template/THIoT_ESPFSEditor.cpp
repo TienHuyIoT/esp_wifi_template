@@ -268,10 +268,6 @@ ESPFSEditor::ESPFSEditor(const FS& fs, const int fsType, const String& username,
 ,_isDownloadLimited(true)
 ,_progress_callback(NULL)
 ,_status_callback(NULL)
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1) 
-,_semaphoreTakeCallback(NULL)
-,_semaphoreGiveCallback(NULL)
-#endif
 {
   if(FS_EDITOR_SD_TYPE == fsType)
   {
@@ -324,16 +320,16 @@ bool ESPFSEditor::canHandle(AsyncWebServerRequest *request) const
       return true;
     if(request->hasParam("status"))
       return true;
-    if(request->hasParam("remove25123")) {
+    if(request->hasParam("remove12345")) {
       return true;
     }
-    if(request->hasParam("rmdir25123")) {
+    if(request->hasParam("rmdir12345")) {
       return true;
     }
-    if(request->hasParam("mkdir25123")) {
+    if(request->hasParam("mkdir12345")) {
       return true;
     }
-    if(request->hasParam("cleanup25123")) {
+    if(request->hasParam("cleanup12345")) {
       return true;
     }
     if(request->hasParam("edit") || request->hasParam("download")) {
@@ -452,11 +448,6 @@ void ESPFSEditor::handleRequest(AsyncWebServerRequest *request) {
       }
 #endif
 
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1)
-      if (_semaphoreTakeCallback) {
-        _semaphoreTakeCallback(path.c_str());
-      }
-#endif
       /* mutex lock timeout has to be less than WDT task CONFIG_TASK_WDT_TIMEOUT_S
         sdkconfig.h current default configure is 5S
       */
@@ -494,11 +485,6 @@ void ESPFSEditor::handleRequest(AsyncWebServerRequest *request) {
           if (released != nullptr) { *released = true; }
         }
         delete released;   /* per-request flag, freed exactly once (here) */
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1)
-        if (_semaphoreGiveCallback) {
-          _semaphoreGiveCallback(nullptr);
-        }
-#endif
       });
 
       // Place here to allow onDisconnect active.
@@ -673,9 +659,9 @@ void ESPFSEditor::handleRequest(AsyncWebServerRequest *request) {
       dlResponse->addHeader("Server", "ESP Async Web Server");
       request->send(dlResponse);
     }
-    else if(request->hasParam("remove25123"))
+    else if(request->hasParam("remove12345"))
     {
-      path = request->getParam("remove25123")->value();
+      path = request->getParam("remove12345")->value();
 #if defined(ESP32) && ESP_IDF_VERSION_MAJOR >= 4
       if (!path.startsWith("/")) {
         path = "/" + path;
@@ -705,14 +691,14 @@ void ESPFSEditor::handleRequest(AsyncWebServerRequest *request) {
         }
       }
       if (removeOk) {
-        request->send(200, "text/html", "REMOVE: " + request->getParam("remove25123")->value());
+        request->send(200, "text/html", "REMOVE: " + request->getParam("remove12345")->value());
       } else {
         replyServerError(request, F("REMOVE FAIL"));
       }
     }
-    else if(request->hasParam("rmdir25123"))
+    else if(request->hasParam("rmdir12345"))
     {
-      path = request->getParam("rmdir25123")->value();
+      path = request->getParam("rmdir12345")->value();
 #if defined(ESP32) && ESP_IDF_VERSION_MAJOR >= 4
       if (!path.startsWith("/")) {
         path = "/" + path;
@@ -722,14 +708,14 @@ void ESPFSEditor::handleRequest(AsyncWebServerRequest *request) {
       bool rmdirOk = deleteRecursive(path); /* W3/H1: real result */
       request->client()->setRxTimeout(FS_EDITOR_DOWNLOAD_CLIENT_RX_TIMEOUT);
       if (rmdirOk) {
-        request->send(200, "text/html", "RMDIR: " + request->getParam("rmdir25123")->value());
+        request->send(200, "text/html", "RMDIR: " + request->getParam("rmdir12345")->value());
       } else {
         replyServerError(request, F("RMDIR FAIL"));
       }
     }
-    else if(request->hasParam("mkdir25123"))
+    else if(request->hasParam("mkdir12345"))
     {
-      path = request->getParam("mkdir25123")->value();
+      path = request->getParam("mkdir12345")->value();
 #if defined(ESP32) && ESP_IDF_VERSION_MAJOR >= 4
       if (!path.startsWith("/")) {
         path = "/" + path;
@@ -739,14 +725,14 @@ void ESPFSEditor::handleRequest(AsyncWebServerRequest *request) {
       if (!mkdirOk && !_fs.exists(path)) { /* W3/H1: an existing directory counts as success */
         return replyServerError(request, F("MKDIR FAIL"));
       }
-      request->send(200, "text/html", "MKDIR: " + request->getParam("mkdir25123")->value());
+      request->send(200, "text/html", "MKDIR: " + request->getParam("mkdir12345")->value());
     }
-    else if(request->hasParam("cleanup25123")) 
+    else if(request->hasParam("cleanup12345")) 
     {
-      /**http://192.168.1.101:25130/edit_sdfs?cleanup25123=/&folder=/RECYCLE_BIN&file_length=25&file_num=50&search=BK_
-       * http://192.168.1.101:25130/edit_sdfs?cleanup25123=/
+      /**http://192.168.1.101:25130/edit_sdfs?cleanup12345=/&folder=/RECYCLE_BIN&file_length=25&file_num=50&search=BK_
+       * http://192.168.1.101:25130/edit_sdfs?cleanup12345=/
       */
-      path = request->getParam("cleanup25123")->value();
+      path = request->getParam("cleanup12345")->value();
       String recycleFolder = "/RECYCLE_BIN";
       String search = "";
       int fileLength = 25;
@@ -766,7 +752,7 @@ void ESPFSEditor::handleRequest(AsyncWebServerRequest *request) {
       /* W3: cleanUp() is best-effort (per-file renames, no aggregated result) - keep the
        * 200 contract; real failures surface in the trace log. */
       cleanUp(path, recycleFolder.c_str(), search, fileLength, fileNum);
-      request->send(200, "text/html", "CLEANUP: " + request->getParam("cleanup25123")->value());
+      request->send(200, "text/html", "CLEANUP: " + request->getParam("cleanup12345")->value());
     }
     else {
       const char * buildTime = __DATE__ " " __TIME__ " GMT";
@@ -889,11 +875,6 @@ void ESPFSEditor::handleUpload(AsyncWebServerRequest *request, const String& fil
       return request->send(423, FPSTR(TEXT_PLAIN), "LOCKED");
     }
 
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1)
-    if (_semaphoreTakeCallback) {
-      _semaphoreTakeCallback(path.c_str());
-    }
-#endif
     request->onDisconnect([this, path, request]() 
     {
       FS_EDITOR_LOCK_TAG_CONSOLE("onDisconnect");
@@ -908,11 +889,6 @@ void ESPFSEditor::handleUpload(AsyncWebServerRequest *request, const String& fil
                         (unsigned)(st ? st->failed : 0));
 
       mutexFileList.give(path.c_str(), FS_EDITOR_TAG_MUTEX);
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1)
-      if (_semaphoreGiveCallback) {
-        _semaphoreGiveCallback(nullptr);
-      }
-#endif
     });
 
     // Place here to allow onDisconnect active.
@@ -1119,7 +1095,7 @@ void ESPFSEditor::handleStatus(AsyncWebServerRequest *request) {
     {
         "type": "file",
         "size": "130116",
-        "name": "PUMP_RECORD.csv"
+        "name": "LOG_TRACE.TXT"
     }
   ]
 */
@@ -1653,8 +1629,8 @@ bool ESPFSEditor::deleteRecursive(String path) {
   return status;
 }
 
-/**http://192.168.1.101:25130/edit_sdfs?cleanup25123=/&folder=/RECYCLE_BIN&file_length=25&file_num=50&search=BK_
- * http://192.168.1.101:25130/edit_sdfs?cleanup25123=/
+/**http://192.168.1.101:25130/edit_sdfs?cleanup12345=/&folder=/RECYCLE_BIN&file_length=25&file_num=50&search=BK_
+ * http://192.168.1.101:25130/edit_sdfs?cleanup12345=/
 */
 void ESPFSEditor::cleanUp(String path, const char* recycleFolder, String search, int fileLength, int fileNum) {
   FS_EDITOR_DBG_PRINTF_I("Clean up path %s to folder %s, f_length = %u, f_num = %u, search = %s", path.c_str(), recycleFolder, fileLength, fileNum, search.c_str());

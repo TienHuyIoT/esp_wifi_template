@@ -72,20 +72,8 @@ void THIoT_ESPTaskMonitor::begin(size_t interval) {
 #if (MONITOR_TASK_HANDLER == 1)
     if (!_monitor_task_handle) {
         addTask(&_monitor_task_handle);
-        addTask(&_i2c_poll_task_handle);
-#if (TASK_I2C_DATA_HANDLE_TASK == 1)
-        addTask(&_i2c_data_task_handle);
-#else
-        addTask(&_i2c_pumpLog_task_handle);
-        addTask(&_i2c_eventData_task_handle);
-#endif
-        addTask(&_i2c_frame_task_handle);
-        addTask(&_probe_task_handle);
-        addTask(&_http_log_task_handle);
-        addTask(&_printer_log_task_handle);
         addTask(&_log_trace_task_handle);
         addTask(&_ping_service_task_handle);
-        addTask(&_card_cmd_service_task_handle);
 #if (CONSOLE_TRACE_TASK_ENABLE == 1)
         addTask(&_console_trace_task_handle);
 #endif
@@ -99,10 +87,9 @@ void THIoT_ESPTaskMonitor::begin(size_t interval) {
     ticker_attach_ms(&_monitorTicker, _interval, [](void *arg) {
         THIoT_ESPTaskMonitor *self = static_cast<THIoT_ESPTaskMonitor *>(arg);
         if (self->_enabled) {
-            /* Task set of this project: the station specific tasks (i2c / probe /
-             * printer / http_log / websocket / ping service ...) do not exist in
-             * this template; they are added back when the matching module is
-             * ported. */
+            /* Task set of this project: only the modules that actually exist in
+             * the template are registered here; add a task to this list (and to
+             * THIoT_ESPTaskConfig.h) when a new module is ported. */
             self->addTask(&_log_trace_task_handle);
 #if (CONSOLE_TRACE_TASK_ENABLE == 1)
             self->addTask(&_console_trace_task_handle);

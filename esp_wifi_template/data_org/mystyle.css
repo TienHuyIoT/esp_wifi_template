@@ -279,10 +279,6 @@ table#TableInfo tr td span {
     padding-left: 12px;
 }
 
-table#TablePump {
-    margin-top: 20px;
-}
-
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap');
 @media only screen and (min-device-width: 320px) and (max-device-width: 480px) and (-webkit-min-device-pixel-ratio: 2) {
     /*and (-webkit-min-device-pixel-ratio: 2) and (orientation: portrait)*/

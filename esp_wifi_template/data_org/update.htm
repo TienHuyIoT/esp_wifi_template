@@ -174,10 +174,9 @@
             // Allowing file size
             if (fileInput.files && fileInput.files[0]) {
                 var size = fileInput.files[0].size;
-                /** 0x170000: 1.5M
-                 *  0xF0000: 960K
+                /** 0x160000: 1.375M  (PartitionScheme=default, 4 MB flash)
                  *  limit spiffs size */
-                if (size > 0xF0000) {
+                if (size > 0x160000) {
                     alert('Invalid file size');
                     fileInput.value = '';
                     return false;

@@ -65,8 +65,6 @@ static SemaphoreHandle_t _queueLock = xSemaphoreCreateRecursiveMutex();
 #define TASK_DELETE_DEFER_INTERVAL_MS   100U
 #define TASK_DELETE_DEFER_MAX           60U   /* 60 x 100 ms = 6 s >= 2 x 2000 ms */
 
-extern ESPMessageQueue i2c_pumpLogQueueHandle;
-extern ESPMessageQueue i2c_eventDataQueueHandle;
 extern ESPMessageQueue _log_trace_queue;
 #if (gConsoleDebugLevel > 0)
 extern ESPMessageQueue _console_trace_queue;

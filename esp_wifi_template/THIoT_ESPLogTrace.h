@@ -24,10 +24,6 @@ class ESPLogTrace;
 #define LOG_TRACE_SEND_QUEUE_WAIT           (60000U * 3U) // 3 minutes
 #define LOG_TRACE_SEND_QUEUE_NO_WAIT        0U
 #define LOG_TRACE_SEND_QUEUE_WAIT_MIN       100U
-#define PUMP_LOG_TOTAL_PATH_LENGTH_MAX      30U
-#define PUMP_LOG_FOLDER_PATH_LENGTH         15U
-extern ESPLogTrace PUMP_LOG_TOTAL_FS_RECORD;
-String getPumpLogTotalPath(FS *fs, esp_rtc_time_t *rtc);
 
 void logTraceTaskBegin();
 

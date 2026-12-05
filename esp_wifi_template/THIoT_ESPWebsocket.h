@@ -25,7 +25,7 @@ typedef enum : uint8_t {
   P_NULL  = 0,          /*!< No Page*/
   P_HOME  = 1,          /*!< Page home.htm display*/
   P_INDEX = 2,          /*!< Page home.htm Fn*/
-  P_CARD_READER = 3,    /*!< Page card_reader.htm Fn*/
+  P_APP   = 3,          /*!< Application page slot (kept for wire compatibility, unused here) */
   P_WS_CONSOLE = 4      /*!< Page ws_console.htm Fn*/
 } ws_page_connect_t;
 
@@ -34,7 +34,6 @@ typedef struct {
     uint8_t ws_num;
     uint8_t status;
     uint8_t page;
-    uint8_t pump;
     uint8_t home_seen;  /* 1 once this socket watched P_HOME (home.htm tab open) */
 } ws_connection_info_t;
 
@@ -109,14 +108,12 @@ public:
 #if (0)
     static bool pageTypeSend(AsyncWebSocketSharedBuffer payload, char *Data, ws_page_connect_t Page); // ws_page_send
 #endif
-    static void pumpIdUpdate(uint8_t ws_num, uint8_t Pump); // ws_pump_update
     static uint8_t clientIdIsConnected(uint8_t index); // ws_index_is_connected
     static uint8_t pageTypeGet(uint8_t Page); // ws_index_page_get
     static bool isPageType(uint8_t ws_num, ws_page_connect_t Page);
     static int8_t socketIndex(uint8_t ws_num);
     static uint8_t pageTypeSocket(uint8_t ws_num);
     static uint8_t clientIdGet(uint8_t index); // ws_index_num_get
-    static uint8_t pumpIdGet(uint8_t index); // ws_index_pump_get
 };
 
 extern ESPWebsocket wsHandler;

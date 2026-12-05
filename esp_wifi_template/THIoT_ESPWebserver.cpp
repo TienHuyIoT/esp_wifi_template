@@ -40,10 +40,6 @@
 
 #define WEB_SERVER_START_TIMEOUT_MS 10000U // 10 seconds
 
-// #include "log_pump.h"
-extern boolean pumpLogTotalEnterCritical(const char* path);
-extern boolean pumpLogTotalExitCritical(const char* path);
-
 static WebServerURLHandleCallbacks defaultCallbacks;
 
 class RedirectUrlHandler : public AsyncWebHandler
@@ -185,11 +181,7 @@ void ESPWebServer::fs_editor_status(AsyncWebServerRequest *request)
 uint8_t ESPWebServer::authentication_level(AsyncWebServerRequest *request)
 {
   uint8_t level;
-  if (request->authenticate("admin", "25123"))
-  {
-    level = HTTP_AUTH_LV0;
-  }
-  else if(request->authenticate(_adminAuthUser.c_str(), _adminAuthPass.c_str()))
+  if(request->authenticate(_adminAuthUser.c_str(), _adminAuthPass.c_str()))
   {
     level = HTTP_AUTH_LV0;
   }
@@ -378,10 +370,6 @@ void ESPWebServer::begin(ESPWebsocket* ws)
   _rateLimitSdCard.setWindowSize(EDITOR_DOWNLOAD_COUNTER_RESET_TIMEOUT / 1000);
   sdCardEditor.addMiddleware(&_rateLimitSdCard);
   sdCardEditor.onProgress(sdfsPrintProgress);
-#if (DATE_LOG_APP_OPTION == MT_API) && (PUMP_LOG_TOTAL_MUTEX_ON == 1) 
-  sdCardEditor.onSemaphoreTake(pumpLogTotalEnterCritical);
-  sdCardEditor.onSemaphoreGive(pumpLogTotalExitCritical);
-#endif
   // sdCardEditor->onStatus(fs_editor_status);
   _server.addHandler(&sdCardEditor);
 #endif

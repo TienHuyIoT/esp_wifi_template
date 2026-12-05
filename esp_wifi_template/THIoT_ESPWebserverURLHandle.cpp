@@ -611,8 +611,8 @@ void sta_ap_info_post(AsyncWebServerRequest *request, WebServerURLHandle* client
 
 /* Post json sta_network 
 {
-"sta_ssid": "Quyen_2.4G",
-"sta_ssid": "12345679",
+"sta_ssid": "MyWiFi",
+"sta_password": "mypassword",
 "access_code": "1234"
 }
 */

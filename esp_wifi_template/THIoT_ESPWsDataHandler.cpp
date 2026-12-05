@@ -9,17 +9,17 @@
 #define APP_WS_TAG_CONSOLE(...) SERIAL_TAG_LOGI("[APP_WS]", __VA_ARGS__)
 
 const char *const ws_page_list[] PROGMEM = {
-    "WS_PAGE_CARD_HISTORY",	
     "WS_PAGE_MANAGE",
-    "WS_PAGE_CARD_INFO"
 };
+#define WS_PAGE_LIST_SIZE (sizeof(ws_page_list) / sizeof(ws_page_list[0]))
 
-const char *const page_card_user_list[] PROGMEM = {
-    "PAGE_CMD_CONNECT",	
-    "PAGE_CMD_RECEIVE_DATA",
-    "PAGE_CMD_REPLY_DATA",
-    "PAGE_CMD_ASYNC_DATA"
+const char *const ws_page_cmd_list[] PROGMEM = {
+    "WS_PAGE_CMD_CONNECT",
+    "WS_PAGE_CMD_RECEIVE_DATA",
+    "WS_PAGE_CMD_REPLY_DATA",
+    "WS_PAGE_CMD_ASYNC_DATA",
 };
+#define WS_PAGE_CMD_LIST_SIZE (sizeof(ws_page_cmd_list) / sizeof(ws_page_cmd_list[0]))
 
 ESPWsDataHandle::ESPWsDataHandle(/* args */)
 {
@@ -105,8 +105,10 @@ void ESPWsDataHandle::onDataReceived(AsyncWebSocketClient *client, char *payload
   }
 #endif
 
-  APP_WS_TAG_CONSOLE("Page: %s", ws_page_list[page]);
-  APP_WS_TAG_CONSOLE("cmd : %s", page_card_user_list[cmd]);
+  /* Bounds check: page/cmd come straight out of the client JSON, so never index
+   * the name tables without it (OOB read / crash). */
+  APP_WS_TAG_CONSOLE("Page: %s", (page < WS_PAGE_LIST_SIZE) ? ws_page_list[page] : "WS_PAGE_UNKNOWN");
+  APP_WS_TAG_CONSOLE("cmd : %s", (cmd < WS_PAGE_CMD_LIST_SIZE) ? ws_page_cmd_list[cmd] : "WS_PAGE_CMD_UNKNOWN");
 
   if (root["date"].success())
   {

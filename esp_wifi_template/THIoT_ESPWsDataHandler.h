@@ -5,17 +5,15 @@
 #include "THIoT_ESPWebsocket.h"
 
 typedef enum {
-    WS_PAGE_CARD_HISTORY = 0,
-    WS_PAGE_MANAGE,
-    WS_PAGE_CARD_INFO
+    WS_PAGE_MANAGE = 0
 } ws_page_num_t;
 
 typedef enum {
-    PAGE_CMD_CONNECT = 0,
-    PAGE_CMD_RECEIVE_DATA,
-    PAGE_CMD_REPLY_DATA,
-    PAGE_CMD_ASYNC_DATA
-} page_card_user_cmd_t;
+    WS_PAGE_CMD_CONNECT = 0,
+    WS_PAGE_CMD_RECEIVE_DATA,
+    WS_PAGE_CMD_REPLY_DATA,
+    WS_PAGE_CMD_ASYNC_DATA
+} ws_page_cmd_t;
 
 typedef enum {
     WS_STATUS_ERROR = 0,

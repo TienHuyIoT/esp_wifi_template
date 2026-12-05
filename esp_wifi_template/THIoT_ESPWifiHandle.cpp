@@ -862,7 +862,7 @@ void ESPWifiHandle::connect(const char *name, const char *pass)
   "mgs":"Network OK",
   "sta_network":
   [
-      {"ssid":"Quyen_2.4G","rssi":50,"secure":1}
+      {"ssid":"MyWiFi","rssi":50,"secure":1}
   ]
 }
 */
@@ -931,7 +931,7 @@ int ESPWifiHandle::ssidScan(String &json)
         "mgs":"Network OK",
         "sta_network":
         [
-            {"ssid":"Quyen_2.4G","rssi":50,"secure":1}
+            {"ssid":"MyWiFi","rssi":50,"secure":1}
         ]
     }
     */
