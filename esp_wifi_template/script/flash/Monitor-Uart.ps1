@@ -9,6 +9,12 @@
     -Seconds 0   : chay lien tuc (Ctrl+C de dung) - dung cho VS Code task.
     Luon kill tien trinh sau khi thu xong: chi 1 tien trinh duoc giu cong COM.
 
+.PARAMETER NoReset
+    Khong toggle DTR/RTS khi mo cong (arduino-cli: -c dtr=off -c rts=off).
+    Mac dinh mo cong se reset board de bat log tu bootloader; tren vai board
+    tren vai board viec giu DTR/RTS lam board nam im trong reset va khong in
+    gi -> dung -NoReset de doc log luc board dang chay.
+
 .EXAMPLE
     .\script\flash\Monitor-Uart.ps1                  # 15 s roi kill
     .\script\flash\Monitor-Uart.ps1 -Seconds 0       # chay lien tuc
@@ -20,6 +26,7 @@ param(
     [int]    $Baud      = 115200,
     [string] $ComPort   = '',
     [switch] $Auto,
+    [switch] $NoReset,
     [string] $Out       = '',
     [switch] $Timestamp,
     [string] $Root      = ''
@@ -44,9 +51,11 @@ if (-not (Test-Path -LiteralPath $cli)) {
 $port = Get-ConfiguredComPort -Root $Root -ComPort $ComPort -AllowAuto:$Auto
 
 $args = @('monitor', '-p', $port, '-c', "baudrate=$Baud", '-q')
+if ($NoReset) { $args += @('-c', 'dtr=off', '-c', 'rts=off') }
 if ($Timestamp) { $args += '--timestamp' }
 
-Write-Step "Serial Monitor $port @ $Baud"
+$resetNote = if ($NoReset) { ' (no reset)' } else { '' }
+Write-Step "Serial Monitor $port @ $Baud$resetNote"
 Write-Warn 'Chi 1 tien trinh duoc giu cong COM (dong Serial Monitor / Tera Term / Teleplot khac).'
 
 if ($Seconds -le 0) {
