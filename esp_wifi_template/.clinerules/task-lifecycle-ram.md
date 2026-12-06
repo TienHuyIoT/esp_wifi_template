@@ -69,9 +69,26 @@ mỗi ~10–12,5 s liên tục (heap gần như luôn bị chiếm + phân mản
 unlink; free trong ticker 10 ms sau vẫn quá sớm → idle `vListRemove()` trên vùng đã free →
 `LoadProhibited` core 0, `PC 0x400900fd`, `LBEG=LEND=LCOUNT=0`.
 
-**Fallback bắt buộc:** `task_alloc_delete_ticker()` trả `false` → `task_delete_fallback(mutex, &handle)`
-(take mutex **có timeout**) rồi `vTaskDelete(NULL)`. Bỏ bước này ⇒ `task_wait_pending_delete()`
-(portMAX_DELAY) treo vĩnh viễn.
+**Fallback bắt buộc:** `task_alloc_delete_ticker()` trả `false` thì chạy:
+
+```cpp
+while (!task_delete_fallback(mutex, &handle, deleteSem, &xStack, &xTaskBuffer)) {
+    vTaskDelay(pdMS_TO_TICKS(TASK_CREATE_DELAY_MS));
+}
+vTaskDelete(NULL);
+```
+
+Fallback phải:
+
+- **detach** `xStack`/`xTaskBuffer` (set `nullptr`, **KHÔNG free** — task còn chạy trên vùng nhớ đó) để
+  recreator không tái dùng vùng nhớ đang chạy;
+- **signal** `deleteSem` sau khi give mutex — nếu thiếu, `task_wait_pending_delete()` treo vĩnh viễn khi
+  cấp ticker thất bại;
+- gọi trong **vòng `while`**: hàm trả `false` khi mutex đang bận — bỏ qua return value ⇒ handle không được
+  clear ⇒ recreate path tưởng task còn tồn tại.
+
+Module **same-task** (vd `THIoT_ESPPingService`) truyền `deleteSem = nullptr`: recreate chạy trong
+`loopTask` nên wait sẽ deadlock.
 
 Helper: `THIoT_ESPTaskHelper.h`.
 
