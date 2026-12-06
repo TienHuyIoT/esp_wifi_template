@@ -247,7 +247,20 @@ static void _task_log_trace_poll(void *pvParameters) {
         task_delete_sem_signal(_log_trace_delete_sem);
     })) {
         LOG_TRACE_TASK_TAG_CONSOLE("delete ticker alloc failed: clear handle inline");
-        task_delete_fallback(_log_trace_task_mutex, &_log_trace_task_handle);
+#if (TASK_TRACE_LOG_STATIC == 1)
+        while (!task_delete_fallback(_log_trace_task_mutex,
+                                     &_log_trace_task_handle,
+                                     _log_trace_delete_sem,
+                                     &_log_trace_xStack,
+                                     &_log_trace_xTaskBuffer))
+#else
+        while (!task_delete_fallback(_log_trace_task_mutex,
+                                     &_log_trace_task_handle,
+                                     _log_trace_delete_sem))
+#endif
+        {
+            vTaskDelay(pdMS_TO_TICKS(TASK_CREATE_DELAY_MS));
+        }
         vTaskDelete(NULL); /* no ticker: delete ourselves */
     }
 
@@ -959,7 +972,13 @@ void ESPLogTrace::_task(void *pvParameters) {
         task_delete_sem_signal(self->_task_delete_sem);
     }, self)) {
         LOG_TRACE_TASK_TAG_CONSOLE("delete ticker alloc failed: clear handle inline for %s", self->_fileName.c_str());
-        task_delete_fallback(self->_task_mutex, &self->_task_handle);
+        while (!task_delete_fallback(self->_task_mutex,
+                                     &self->_task_handle,
+                                     self->_task_delete_sem,
+                                     &self->_xStack,
+                                     &self->_xTaskBuffer)) {
+            vTaskDelay(pdMS_TO_TICKS(TASK_CREATE_DELAY_MS));
+        }
         vTaskDelete(NULL); /* no ticker: delete ourselves */
     }
 

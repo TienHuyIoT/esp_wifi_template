@@ -109,7 +109,21 @@ static void _ping_service_task(void *pvParameters)
          * never be cleared. The buffer and stack are kept for potential reuse.
         */
         PING_SERVICE_TAG_CONSOLE_E("delete ticker alloc failed: clear handle inline");
-        task_delete_fallback(_ping_service_task_mutex, &_ping_service_task_handle);
+#if (TASK_PING_SERVICE_STATIC == 1)
+        /* nullptr delete sem on purpose: this module is the same-task case (its
+         * recreate path runs in loopTask, like the ticker callback), so a wait
+         * here would never complete. */
+        while (!task_delete_fallback(_ping_service_task_mutex,
+                                     &_ping_service_task_handle,
+                                     nullptr,
+                                     &_ping_service_xStack,
+                                     &_ping_service_xTaskBuffer))
+#else
+        while (!task_delete_fallback(_ping_service_task_mutex, &_ping_service_task_handle))
+#endif
+        {
+            vTaskDelay(pdMS_TO_TICKS(TASK_CREATE_DELAY_MS));
+        }
         vTaskDelete(NULL); /* no ticker: delete ourselves */
     }
     /* Pattern B: park here and let the ticker delete us; never self delete on
