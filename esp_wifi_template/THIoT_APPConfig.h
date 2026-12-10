@@ -57,7 +57,7 @@
  *    written to /ESP_LOG.TXT instead, so one file holds both traces.
  * Only effective when SD_CARD_ENABLE == 0; see FS_PORT in THIoT_ESPLogTrace.h.
  */
-#define APP_FS_LOG_ROUTE_INTERNAL               1
+#define APP_FS_LOG_ROUTE_INTERNAL               0
 
 /**
  * @brief Core dump record
