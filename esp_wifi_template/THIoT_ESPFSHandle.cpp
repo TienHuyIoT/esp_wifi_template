@@ -89,7 +89,7 @@ bool ESPFSHandle::cleanUp(FS &fs, uint64_t sLimit) {
   return allDeleted;
 }
 
-boolean ESPFSHandle::backup2Folder(FS &fs, String path) {
+boolean ESPFSHandle::backup2Folder(FS &fs, String path, String *createdName) {
   if (path == "/") return false;
   if (!path.startsWith("/")) return false;
   if (path.endsWith("/")) { path.remove(path.length() - 1); }
@@ -157,6 +157,15 @@ boolean ESPFSHandle::backup2Folder(FS &fs, String path) {
   }
 
   String timePath = folderPath + timeName;
+  /* The backup name only carries the time of day: two rotations inside the same second,
+   * or an unsynchronised clock (000000_...), produce the same target name. LittleFS
+   * rejects a rename onto an existing file, which used to leave the active log growing
+   * without ever rotating, so drop that older backup first. */
+  if (fs.exists(timePath)) {
+    if (!fs.remove(timePath)) {
+      FS_HANDLE_TAG_LOG("%s cannot remove old backup %s", fsName.c_str(), timePath.c_str());
+    }
+  }
   bool status = fs.rename(path, timePath);
   // fs.remove(path); // Make sure current path is deleted
 
@@ -164,6 +173,10 @@ boolean ESPFSHandle::backup2Folder(FS &fs, String path) {
 
   if (status) {
     FS_HANDLE_TAG_LOG("%s Backup succeed file %s to %s", fsName.c_str(), path.c_str(), timePath.c_str());
+    if (createdName) {
+      *createdName = timeName;                       /* e.g. "/223334_ESP_LOG.TXT" */
+      if (createdName->startsWith("/")) { createdName->remove(0, 1); }
+    }
   } else {
     FS_HANDLE_TAG_LOG("%s Fail to backup file %s to %s", fsName.c_str(), path.c_str(), timePath.c_str());
   }
@@ -180,11 +193,25 @@ boolean ESPFSHandle::backup2Folder(FS &fs, String path) {
   return status;
 }
 
-/* Keep at most [keep] backups of the log target [path], deleting the oldest one first.
-* Names sort chronologically on both FS branches (BK_<date>_<time>_<name> on SD,
-* <hhmmss>_<name> inside /BACKUP), so a plain string compare is enough. This is what
-* keeps the internal LittleFS from being filled by log backups. */
-int ESPFSHandle::pruneBackup(FS &fs, const char *path, uint8_t keep)
+/* Keep at most [keep] backups of the target [path], deleting the oldest one first.
+ * On the internal FS the order comes from /.IDX_<name> (see pruneByIndex), because a
+ * backup name only carries the time of day; the SD branch and the fallback path sort by
+ * name (BK_<date>_<time>_<name>), which is chronological there. This is what keeps the
+ * file system from being filled by log backups. */
+/* Prune using the creation order stored in the index (defined at the end of this file). */
+static int pruneByIndex(FS &fs, const String &folder, const String &suffix,
+                        const String &target, uint8_t keep, const String &newest);
+
+/* Index file that keeps the backup creation order of one target file, for example
+ * "/ESP_LOG.TXT" -> "/.IDX_ESP_LOG.TXT". It lives outside the backup folder, so the
+ * folder scan (suffix match) never sees it. */
+static String pruneIndexPath(const String &target) {
+  const int slash = target.lastIndexOf("/");
+  const String base = (slash >= 0) ? target.substring(slash + 1) : target;
+  return String("/.IDX_") + base;
+}
+
+int ESPFSHandle::pruneBackup(FS &fs, const char *path, uint8_t keep, const char *newestName)
 {
   if ((path == NULL) || (path[0] == '\0')) {
     return -1;
@@ -206,6 +233,16 @@ int ESPFSHandle::pruneBackup(FS &fs, const char *path, uint8_t keep)
     const int slash = src.lastIndexOf('/');
     suffix = "_";
     suffix += (slash >= 0) ? src.substring(slash + 1) : src; /* _ESP_LOG.TXT */
+  }
+
+  /* Internal FS: the backup name only carries the time of day, so the creation order is
+   * taken from the index file instead of being guessed from the name. */
+  if (!isSd && (newestName != NULL) && (newestName[0] != '\0')) {
+    const int byIndex = pruneByIndex(fs, folder, suffix, src, keep, String(newestName));
+    if (byIndex >= 0) {
+      return byIndex;
+    }
+    FS_HANDLE_TAG_LOG("pruneBackup: no usable index for %s, fall back to name order", path);
   }
 
   File dir = fs.open(folder);
@@ -432,3 +469,107 @@ bool ESPFSHandle::deleteRecursive(FS *fs, String path) {
 }
 
 ESPFSHandle FSHandle;
+
+/* Prune by the creation order recorded in the index file: the backup name only carries
+ * the time of day, so it cannot be ordered across midnight or with a bad clock.
+ * Files present in the folder but absent from the index are leftovers written before
+ * the index existed, so they count as the oldest. -1 = index unusable (caller falls
+ * back to the name based rule). */
+static int pruneByIndex(FS &fs, const String &folder, const String &suffix,
+                        const String &target, uint8_t keep, const String &newest) {
+  const String idxPath = pruneIndexPath(target);
+  const uint8_t MAX_TRACK = 16;
+  String known[MAX_TRACK];
+  uint8_t knownCount = 0;
+  /* A missing index only means "no creation order recorded yet": the folder scan below
+   * then treats every existing backup as a leftover (oldest) and the index is written at
+   * the end of this call, so the first rotation bootstraps it. */
+  File idx = fs.open(idxPath, "r");
+  while (idx && idx.available() && (knownCount < MAX_TRACK)) {
+    String line = idx.readStringUntil('\n');
+    line.trim();
+    if (line.length()) { known[knownCount++] = line; }
+  }
+  if (idx) { idx.close(); }
+
+  /* Existing backups: index entries keep their order, unknown leftovers go first. */
+  String unknown[MAX_TRACK];
+  uint8_t unknownCount = 0;
+  File dir = fs.open(folder);
+  if (!dir || !dir.isDirectory()) {
+    if (dir) { dir.close(); }
+    return -1;
+  }
+  File entry = dir.openNextFile();
+  while (entry) {
+    if (!entry.isDirectory()) {
+      String base = entry.name();
+      const int slash = base.lastIndexOf('/');
+      if (slash >= 0) { base = base.substring(slash + 1); }
+      if (base.endsWith(suffix) && (unknownCount < MAX_TRACK)) {
+        bool inIndex = false;
+        for (uint8_t i = 0; i < knownCount; ++i) {
+          if (known[i] == base) { inIndex = true; break; }
+        }
+        if (!inIndex) { unknown[unknownCount++] = base; }
+      }
+    }
+    entry.close();
+    entry = dir.openNextFile();
+  }
+  dir.close();
+
+  /* Unknown leftovers have no recorded order: sort them by name (chronological while the
+   * names stay inside one day) so the bootstrap below is deterministic. */
+  for (uint8_t i = 1; i < unknownCount; ++i) {
+    String key = unknown[i];
+    uint8_t j = i;
+    while ((j > 0) && (unknown[j - 1].compareTo(key) > 0)) {
+      unknown[j] = unknown[j - 1];
+      --j;
+    }
+    unknown[j] = key;
+  }
+
+  /* Order: unknown (oldest) -> known (oldest..newest) -> the backup just created. */
+  String order[MAX_TRACK * 2];
+  uint8_t count = 0;
+  for (uint8_t i = 0; (i < unknownCount) && (count < (MAX_TRACK * 2)); ++i) { order[count++] = unknown[i]; }
+  for (uint8_t i = 0; (i < knownCount) && (count < (MAX_TRACK * 2)); ++i) {
+    if (fs.exists(folder + "/" + known[i])) { order[count++] = known[i]; }
+  }
+  /* The backup just created is the newest by definition: drop any earlier occurrence and
+   * append it at the end, so the prune below can never delete it. */
+  if (newest.length()) {
+    uint8_t w = 0;
+    for (uint8_t i = 0; i < count; ++i) {
+      if (order[i] != newest) { order[w++] = order[i]; }
+    }
+    count = w;
+    if (count < (MAX_TRACK * 2)) { order[count++] = newest; }
+  }
+
+  int deleted = 0;
+  uint8_t first = 0;
+  while (count > keep) {
+    const String victim = folder + "/" + order[first];
+    if (fs.remove(victim)) {
+      FS_HANDLE_TAG_LOG("pruneIndex: removed %s", victim.c_str());
+      ++deleted;
+    } else {
+      FS_HANDLE_TAG_LOG("pruneIndex: remove %s FAILED", victim.c_str());
+    }
+    ++first;
+    --count;
+  }
+
+  File out = fs.open(idxPath, "w");
+  if (out) {
+    for (uint8_t i = first; i < (first + count); ++i) { out.println(order[i]); }
+    out.close();
+  } else {
+    FS_HANDLE_TAG_LOG("pruneIndex: cannot rewrite %s", idxPath.c_str());
+  }
+  return deleted;
+}
+

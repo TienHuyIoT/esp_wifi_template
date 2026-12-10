@@ -586,10 +586,14 @@ bool ESPLogTrace::assertOverSize(FS *fs, const char *fileName, size_t fileSize) 
         esp_task_wdt_reset();
 #endif
         LOG_TRACE_TAG_CONSOLE("File size = %lu, limit size = %lu", fileSize, limitSize);
-        status = FSHandle.backup2Folder(*fs, fileName);
+        /* The name of the backup just created is handed over so the prune can rely on the
+         * index file order instead of the file name, which only carries the time of day. */
+        String createdName;
+        status = FSHandle.backup2Folder(*fs, fileName, &createdName);
         if (status && fs == &NAND_FS_SYSTEM) {
             /* Do not let old backups pile up: they would fill the internal FS. */
-            const int pruned = FSHandle.pruneBackup(*fs, fileName, LOG_TRACE_BACKUP_KEEP);
+            const int pruned = FSHandle.pruneBackup(*fs, fileName, LOG_TRACE_BACKUP_KEEP,
+                                                   createdName.c_str());
             if (pruned > 0) {
                 LOG_TRACE_TAG_CONSOLE("%s: pruned %d old backup file(s)", fileName, pruned);
             }
