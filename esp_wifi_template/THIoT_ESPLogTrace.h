@@ -4,12 +4,31 @@
 #include <Arduino.h>
 #include <Ticker.h>
 #include <FS.h>
+#include "THIoT_APPConfig.h"
 #include "THIoT_ESPConfig.h"
 #include "THIoT_ESPMessageQueue.h"
 #include "THIoT_ESPTimeType.h"
 
-#define LOG_INTERNAL_MEMORY_SIZE_LIMITED    (1024 * 100)
-#define LOG_TRACE_SD_SIZE_LIMITED           (1024 * 1024 * 2)   // 2MByte
+#define LOG_INTERNAL_MEMORY_SIZE_LIMITED (1024 * 100)
+#if (defined SD_CARD_ENABLE) && (SD_CARD_ENABLE == 1)
+#define LOG_TRACE_SD_SIZE_LIMITED (1024 * 1024 * 2) // 2MByte
+#else
+/* No SD card: the "SD" trace target shares the internal LittleFS */
+#define LOG_TRACE_SD_SIZE_LIMITED LOG_INTERNAL_MEMORY_SIZE_LIMITED
+#endif
+
+/**
+ * @brief Backup rotation policy for the two log targets.
+ *   LOG_TRACE_BACKUP_KEEP : number of backup files kept per target file. Every
+ *                           rotation prunes the oldest backup, so one target never
+ *                           occupies more than (1 + KEEP) x its size limit.
+ * Note: no free-space check is done per record. On LittleFS usedBytes() runs
+ *       lfs_fs_size(), a full metadata traversal, which is far too expensive for
+ *       the per-record path; the bound above is what keeps the file system safe.
+ */
+#ifndef LOG_TRACE_BACKUP_KEEP
+#define LOG_TRACE_BACKUP_KEEP          1
+#endif
 #define LOG_TRACE_EDITOR_VIEW_SIZE          (1024 * 128)        // 128KByte
 #define LOG_TRACE_SD_FILE_PATH              ((const char*)("/LOG_TRACE.TXT"))
 #define LOG_TRACE_ESP_FILE_PATH             ((const char*)("/ESP_LOG.TXT"))
@@ -26,6 +45,12 @@ class ESPLogTrace;
 #define LOG_TRACE_SEND_QUEUE_WAIT_MIN       100U
 
 void logTraceTaskBegin();
+
+/* Brief: apply the file-log policy: decide which target may write and whether it is
+ *        enabled. Call once early in setup() (before the first log record) and again
+ *        after SOFTReset.load(), which is the first point where the runtime traceLog
+ *        flag from /SOFT_RESET.TXT is available. */
+void logTracePolicyApply(bool afterSoftResetLoad);
 
 class ESPLogTrace : public Print
 {
@@ -99,7 +124,8 @@ public:
                 TickType_t timeoutQueueRx = LOG_TRACE_RECEIVE_QUEUE_TIMEOUT_MS, // receive timeout of the own log task
                 TickType_t timeoutQueueTx = LOG_TRACE_SEND_QUEUE_TIMEOUT_MS,    // queue send timeout
                 TickType_t timeoutMutexFile = LOG_TRACE_FILE_MUTEX_TIMEOUT_MS,  // timeout when taking the file lock
-                int queueSize = LOG_TRACE_QUEUE_TASK_SIZE);                     // size of the own log task queue
+                int queueSize = LOG_TRACE_QUEUE_TASK_SIZE,                      // size of the own log task queue
+                bool enable = true);                                            // file write enabled at construction
     ~ESPLogTrace();
 
     void fsHandleSet(FS &fs);
@@ -133,7 +159,15 @@ public:
 /* External log */
 extern ESPLogTrace SD_FS_LOG;
 
+/* Application trace port. On an SD-less build SD_FS_SYSTEM is NAND_FS_SYSTEM, so the "SD"
+ * channel and the internal channel would share the same LittleFS. With
+ * APP_FS_LOG_ROUTE_INTERNAL = 1 the FS_TAG_* call sites stay untouched but their records
+ * are written by the internal channel (/ESP_LOG.TXT) instead. */
+#if (SD_CARD_ENABLE == 0) && (APP_FS_LOG_ROUTE_INTERNAL == 1)
+#define FS_PORT ESP_FS_LOG
+#else
 #define FS_PORT SD_FS_LOG
+#endif
 #define FS_LOG_CLEAN() FS_PORT.clean()
 #define FS_FLUSH() FS_PORT.flush()
 #define FS_PRINTF(f_, ...)  FS_PORT.printf_P(PSTR("\xff" f_), ##__VA_ARGS__)

@@ -39,6 +39,25 @@
 #define CONSOLE_TRACE_ASYNC_WEBSERVER           0
 #define CONSOLE_TRACE_ASYNC_HTTP                0
 #endif
+/**
+ * @brief Master switch for writing the log to a FILE. It has priority over
+ *        SD_CARD_ENABLE: 0 disables every channel, even when an SD card exists.
+ * 0: serial only -> nothing is written to the file system, no backup file.
+ * 1: writes the internal channel /ESP_LOG.TXT (framework events) and, when an SD
+ *    card exists, the application channel /LOG_TRACE.TXT. Each target rotates at
+ *    its size limit and is pruned down to LOG_TRACE_BACKUP_KEEP backups
+ *    (THIoT_ESPLogTrace.h).
+ */
+#define APP_FS_LOG_ENABLE                       1
+
+/**
+ * @brief Route the application traces (FS_TAG_*, FS_PRINTF) to the internal channel.
+ * 0: untouched - on an SD build they go to the SD channel (/LOG_TRACE.TXT)
+ * 1: on an SD-less build (where SD_FS_SYSTEM is NAND_FS_SYSTEM) their records are
+ *    written to /ESP_LOG.TXT instead, so one file holds both traces.
+ * Only effective when SD_CARD_ENABLE == 0; see FS_PORT in THIoT_ESPLogTrace.h.
+ */
+#define APP_FS_LOG_ROUTE_INTERNAL               1
 
 /**
  * @brief Core dump record

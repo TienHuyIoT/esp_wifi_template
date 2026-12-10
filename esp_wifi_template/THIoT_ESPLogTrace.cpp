@@ -24,7 +24,9 @@
 #define LOG_TRACE_TASK_TAG_CONSOLE(...)     //SERIAL_TAG_LOGI("[LOG_MODULE]", __VA_ARGS__)
 #define LOG_TRACE_FUNCTION_CONSOLE(...)     //SERIAL_FUNCTION_TAG_LOGI("[LOG_MODULE]", __VA_ARGS__)
 
-#define LOG_TRACE_TAG_LOG(...)              do { if (_fileName != LOG_TRACE_SD_FILE_PATH) {FS_TAG_LOGI("[LOG_MODULE]", __VA_ARGS__);} } while (0)
+/* Compare objects, not filenames: FS_PORT may be routed to ESP_FS_LOG, and logging into the
+ * object that is currently writing would re-enter its file mutex. */
+#define LOG_TRACE_TAG_LOG(...)              do { if (&FS_PORT != this) {FS_TAG_LOGI("[LOG_MODULE]", __VA_ARGS__);} } while (0)
 #define LOG_TRACE_TAG_MUTEX                 "[LOG_TRACE]"
 
 #define LOG_TRACE_WRITE_RETRY_CNT       5U
@@ -278,7 +280,8 @@ ESPLogTrace::ESPLogTrace(FS &fs,
                          TickType_t timeoutQueueRx,
                          TickType_t timeoutQueueTx,
                          TickType_t timeoutMutexFile,
-                         int queueSize)
+                         int queueSize,
+                         bool enable)
     : _fileName(fileName), _header(header), _limitSize(limitSize),
       _timeLogOn(timeLogOn), _runtimeOn(runtimeOn),
       _stateMutex(xSemaphoreCreateRecursiveMutex()),
@@ -289,7 +292,8 @@ ESPLogTrace::ESPLogTrace(FS &fs,
     _timeoutQueueRx = timeoutQueueRx;
     _timeoutQueueTx = timeoutQueueTx;
     _timeoutMutexFile = timeoutMutexFile;
-    _enable = true;
+    /* Enabled at construction only when the build allows this target to write. */
+    _enable = enable;
     _fileSize = 0;
     _fileSizeName = fileName;
     _fs = &fs;
@@ -495,7 +499,7 @@ size_t ESPLogTrace::_addLogTo(const char *fileName, const uint8_t *buffer, size_
         return 0;
     }
     const bool enabled = _enable;
-    if (_fs == &SD_FS_SYSTEM && !SDCard.statusIsOk()) {
+    if (_fs != &NAND_FS_SYSTEM && !SDCard.statusIsOk()) {
         _fsType = FS_NAND_HANDLER_TYPE;
         _fs = &NAND_FS_SYSTEM;
         _limitSize = LOG_INTERNAL_MEMORY_SIZE_LIMITED;
@@ -512,6 +516,9 @@ size_t ESPLogTrace::_addLogTo(const char *fileName, const uint8_t *buffer, size_
         return length;
     }
 
+    /* No free-space probe here: usedBytes() on LittleFS runs lfs_fs_size(), a full
+     * metadata traversal, and this is the per-record path. The bound on growth comes
+     * from LOG_TRACE_BACKUP_KEEP instead (see THIoT_ESPLogTrace.h). */
     mutex_status_t lockReason = MUTEX_STATUS_OK;
     bool isLock = mutexFileList.takeEx(fileName, pdMS_TO_TICKS(_timeoutMutexFile),
                                        LOG_TRACE_TAG_MUTEX, &lockReason); // locked file
@@ -580,6 +587,13 @@ bool ESPLogTrace::assertOverSize(FS *fs, const char *fileName, size_t fileSize) 
 #endif
         LOG_TRACE_TAG_CONSOLE("File size = %lu, limit size = %lu", fileSize, limitSize);
         status = FSHandle.backup2Folder(*fs, fileName);
+        if (status && fs == &NAND_FS_SYSTEM) {
+            /* Do not let old backups pile up: they would fill the internal FS. */
+            const int pruned = FSHandle.pruneBackup(*fs, fileName, LOG_TRACE_BACKUP_KEEP);
+            if (pruned > 0) {
+                LOG_TRACE_TAG_CONSOLE("%s: pruned %d old backup file(s)", fileName, pruned);
+            }
+        }
 #if (LOG_TRACE_WDT_ENABLE == 1)
         esp_task_wdt_reset();
 #endif
@@ -1058,7 +1072,12 @@ ESPLogTrace SD_FS_LOG(
     LOG_TRACE_RECEIVE_QUEUE_TIMEOUT_MS,
     LOG_TRACE_SEND_QUEUE_WAIT_MIN,
     LOG_TRACE_FILE_MUTEX_WAIT_MIN,
-    LOG_TRACE_QUEUE_TASK_SIZE);
+    LOG_TRACE_QUEUE_TASK_SIZE,
+    /* SD_CARD_ENABLE == 0 makes SD_FS_SYSTEM alias NAND_FS_SYSTEM (THIoT_ESPSDFSClass.h),
+     * i.e. this "SD" channel would target the very same internal LittleFS as ESP_FS_LOG.
+     * Enable it only when both switches allow it, otherwise /LOG_TRACE.TXT competes with
+     * /ESP_LOG.TXT for the 960 KB partition. */
+    ((APP_FS_LOG_ENABLE == 1) && (SD_CARD_ENABLE == 1)));
 
 ESPLogTrace ESP_FS_LOG(
     NAND_FS_SYSTEM,
@@ -1071,4 +1090,35 @@ ESPLogTrace ESP_FS_LOG(
     LOG_TRACE_RECEIVE_QUEUE_TIMEOUT_MS,
     LOG_TRACE_SEND_QUEUE_WAIT_MIN,
     LOG_TRACE_FILE_MUTEX_WAIT_MIN,
-    LOG_TRACE_QUEUE_TASK_SIZE);
+    LOG_TRACE_QUEUE_TASK_SIZE,
+    /* Internal channel follows the same master switch. */
+    (APP_FS_LOG_ENABLE == 1));
+
+/* Brief: apply the file-log policy. APP_FS_LOG_ENABLE is the master switch and wins over
+ *        SD_CARD_ENABLE: with it off nothing may be written, whatever the SD setup is.
+ *        With it on, the internal channel (/ESP_LOG.TXT) is enabled and the application
+ *        channel (/LOG_TRACE.TXT) is only enabled when an SD card exists, because
+ *        SD_CARD_ENABLE == 0 means SD_FS_SYSTEM == NAND_FS_SYSTEM (both channels would
+ *        then write into the same internal LittleFS). On the SD build the application
+ *        channel follows the runtime traceLog flag of /SOFT_RESET.TXT (default true),
+ *        which is why this has to run again after SOFTReset.load(). */
+void logTracePolicyApply(bool afterSoftResetLoad) {
+#if (APP_FS_LOG_ENABLE == 0)
+    /* Master switch off: no channel writes. */
+    (void)afterSoftResetLoad;
+    SD_FS_LOG.enableSet(false);
+    ESP_FS_LOG.disable();
+#elif (SD_CARD_ENABLE == 0)
+    /* No SD card: SD_FS_SYSTEM is NAND_FS_SYSTEM, so the "SD" channel would share the
+     * internal LittleFS with /ESP_LOG.TXT. Keep it off; the internal channel is used. */
+    (void)afterSoftResetLoad;
+    SD_FS_LOG.enableSet(false);
+    ESP_FS_LOG.enable();
+#else
+    /* SD build: the application channel follows the runtime flag. */
+    if (afterSoftResetLoad) {
+        SD_FS_LOG.enableSet(SOFTReset.traceLogGet());
+    }
+    ESP_FS_LOG.enable();
+#endif
+}

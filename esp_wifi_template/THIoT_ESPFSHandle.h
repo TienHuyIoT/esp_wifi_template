@@ -27,6 +27,9 @@ public:
                  ESPMessageList *mList = NULL,
                  uint64_t sLimit = FS_HANDLE_SD_FILE_SIZE_LIMIT);
     boolean backup2Folder(FS &fs, String path);
+    /** Giu toi da [keep] file backup do backup2Folder() tao ra cho [path]
+     *  (xoa ban cu nhat truoc). Tra ve so file da xoa, -1 neu khong doc duoc thu muc. */
+    int pruneBackup(FS &fs, const char *path, uint8_t keep);
     bool copy(FS *fs_src, String path_src, String path_des, FS *fs_des);
     bool cleanUp(FS &fs, uint64_t sLimit = FS_HANDLE_SD_FILE_SIZE_LIMIT);
     bool deleteRecursive(FS *fs, String path);

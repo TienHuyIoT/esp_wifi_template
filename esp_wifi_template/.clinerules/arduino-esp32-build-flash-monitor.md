@@ -155,6 +155,29 @@ Script tự: tìm `espota` (repo → `Documents\Arduino` → `%LOCALAPPDATA%\Ard
 - Cần plot dữ liệu đo dạng đồ thị: `Arduino: Open Serial Tracer` (Teleplot).
 - Grep log đã thu (file trong `.build/`, đã gitignore): `Select-String -Path '.build\monitor_out.txt' -Pattern 'error|fail|rst:|watchdog'`.
 
+### 4.1. Log ghi ra file (`/LOG_TRACE.TXT`, `/ESP_LOG.TXT`)
+
+- Hai "cổng in" độc lập (`THIoT_ESPLogTrace.h`): `FS_PORT` → `SD_FS_LOG` (`/LOG_TRACE.TXT`; họ `FS_TAG_*`/`FS_PRINTF` = log ứng dụng)
+  và `ESP_FS_PORT` → `ESP_FS_LOG` (`/ESP_LOG.TXT`; họ `ESP_FS_TAG_*` = `[SYS_PARAM]`/`[RESET]`/`[SD]`).
+- `THIoT_APPConfig.h` → `APP_FS_LOG_ENABLE` (hiện =1) là **master switch**, ưu tiên hơn `SD_CARD_ENABLE`:
+  | APP | SD | `/LOG_TRACE.TXT` | `/ESP_LOG.TXT` |
+  |---|---|---|---|
+  | 0 | * | off | off |
+  | 1 | 0 | **off** | on |
+  | 1 | 1 | on (theo `traceLog` của `/SOFT_RESET.TXT`) | on |
+  Khi `SD_CARD_ENABLE == 0` thì `SD_FS_SYSTEM` **chính là** `NAND_FS_SYSTEM` (`THIoT_ESPSDFSClass.h:142`) ⇒ kênh "SD"
+  trỏ vào cùng LittleFS nội bộ nên phải tắt. Policy áp bởi `logTracePolicyApply()` (gọi sau `SOFTReset.load()`).
+- `APP_FS_LOG_ROUTE_INTERNAL` (hiện =0): =1 thì trên build không SD, các call site `FS_TAG_*` được ghi vào
+  `/ESP_LOG.TXT` mà không phải sửa từng chỗ gọi (xem `FS_PORT`).
+- Rotation: file ≥ `LOG_INTERNAL_MEMORY_SIZE_LIMITED` (100 KB) hoặc `LOG_TRACE_SD_SIZE_LIMITED` (2 MB khi có SD)
+  → `FSHandle.backup2Folder()` rename rồi `pruneBackup(path, LOG_TRACE_BACKUP_KEEP)` (hiện **1**) xoá bản cũ ⇒
+  mỗi target ≤ `(1 + KEEP) × limit`. Tên backup: thẻ SD `<dir>/BK_<yymmdd>_<hhmmss>_<file>`; LittleFS
+  `/BACKUP/<hhmmss>_<file>` (**không** có tiền tố `BK_`) — `pruneBackup()` nhận dạng theo đúng nhánh FS.
+- **KHÔNG** kiểm tra dung lượng trống mỗi record: trên LittleFS `usedBytes()` = `lfs_fs_size()` (duyệt toàn bộ
+  metadata), không được nằm trên đường per-record; trần dung lượng do `LOG_TRACE_BACKUP_KEEP` đảm bảo.
+- Core dump: `THIoT_APPCoreDump.h` ép `CORE_DUMP_TRACE_RECORD = 0` khi `SD_CARD_ENABLE == 0` (ảnh dump 128 KB
+  không được rơi vào LittleFS).
+
 ## 5. Quy tắc khi refactor
 
 1. Sửa code → Verify (exit 0 + storage summary) → Upload (hash verified) → Monitor 15s + đối chiếu checklist §3 → chỉ kết luận OK khi cả 3 bước đạt.

@@ -43,7 +43,7 @@ bool ESPFSHandle::copy(FS *fs_src, String path_src, String path_des, FS *fs_des)
 }
 
 bool ESPFSHandle::isInhibited(FS *fs, String path) {
-  if (((&SD_FS_SYSTEM == fs) && (path.length() <= 5)) ||   // SD card: /2024, /2025
+  if (((&NAND_FS_SYSTEM != fs) && (path.length() <= 5)) ||   // SD card: /2024, /2025
       ((&NAND_FS_SYSTEM == fs) && (path.length() <= 2)) || // NAND memory
       (path.indexOf("System Volume Information") != -1) || // SD card info
       (path.indexOf("CONFIG") != -1)                       // Internal memory
@@ -124,7 +124,7 @@ boolean ESPFSHandle::backup2Folder(FS &fs, String path) {
 
   String folderPath;
   String timeName;
-  String fsName = (&SD_FS_SYSTEM == &fs) ? "SDFS" : "LITTLEFS";
+  String fsName = (&NAND_FS_SYSTEM != &fs) ? "SDFS" : "LITTLEFS";
   if (fsName == "SDFS") {
     int dot = path.lastIndexOf('.');
     folderPath = path.substring(0, dot); /* Without '.' */
@@ -179,6 +179,79 @@ boolean ESPFSHandle::backup2Folder(FS &fs, String path) {
   }
   return status;
 }
+
+/* Keep at most [keep] backups of the log target [path], deleting the oldest one first.
+* Names sort chronologically on both FS branches (BK_<date>_<time>_<name> on SD,
+* <hhmmss>_<name> inside /BACKUP), so a plain string compare is enough. This is what
+* keeps the internal LittleFS from being filled by log backups. */
+int ESPFSHandle::pruneBackup(FS &fs, const char *path, uint8_t keep)
+{
+  if ((path == NULL) || (path[0] == '\0')) {
+    return -1;
+  }
+
+  /* Same naming/folder rule as backup2Folder(): the SD branch produces
+   * <path-without-ext>/BK_<date>_<time>_<name>, the internal (LittleFS) branch
+   * produces /BACKUP/<hhmmss>_<name> - note there is NO "BK_" prefix there. */
+  String src(path);
+  String folder;
+  String suffix;
+  const bool isSd = (&NAND_FS_SYSTEM != &fs);
+  if (isSd) {
+    const int dot = src.lastIndexOf('.');
+    folder = (dot > 0) ? src.substring(0, dot) : src; /* /LOG_TRACE, /ESP_LOG ... */
+    suffix = "BK_";
+  } else {
+    folder = "/BACKUP";
+    const int slash = src.lastIndexOf('/');
+    suffix = "_";
+    suffix += (slash >= 0) ? src.substring(slash + 1) : src; /* _ESP_LOG.TXT */
+  }
+
+  File dir = fs.open(folder);
+  if (!dir || !dir.isDirectory()) {
+    if (dir) { dir.close(); }
+    return -1;
+  }
+
+  const uint8_t MAX_TRACK = 32;
+  String names[MAX_TRACK];
+  uint8_t count = 0;
+
+  File entry = dir.openNextFile();
+  while (entry) {
+    if (!entry.isDirectory()) {
+      String base = entry.name();                 /* core 1.0.6: File::name() only, no path() */
+      const int slash = base.lastIndexOf('/');
+      if (slash >= 0) { base = base.substring(slash + 1); }
+      const bool match = isSd ? base.startsWith(suffix) : base.endsWith(suffix);
+      if (match && (count < MAX_TRACK)) {
+        names[count++] = folder + "/" + base;
+      }
+    }
+    entry.close();
+    entry = dir.openNextFile();
+  }
+  dir.close();
+
+  int deleted = 0;
+  while (count > keep) {
+    uint8_t oldest = 0;
+    for (uint8_t i = 1; i < count; ++i) {
+      if (names[i].compareTo(names[oldest]) < 0) { oldest = i; }
+    }
+    if (!fs.remove(names[oldest])) {
+      FS_HANDLE_TAG_LOG("pruneBackup: remove %s FAILED", names[oldest].c_str());
+      break; /* do not loop forever when the FS refuses the delete */
+    }
+    FS_HANDLE_TAG_LOG("pruneBackup: removed %s", names[oldest].c_str());
+    ++deleted;
+    for (uint8_t i = oldest; (i + 1) < count; ++i) { names[i] = names[i + 1]; }
+    --count;
+  }
+  return deleted;
+}
+
 
 void ESPFSHandle::listDir(FS &fs,
                           const char *dirname,
@@ -352,7 +425,7 @@ bool ESPFSHandle::deleteRecursive(FS *fs, String path) {
     /* H4: this line used to reference a non-existent member (`_fsName`) and compiled only
      * because FS_HANDLE_TAG_CONSOLE is an empty macro.  Derive the name like
      * backup2Folder() does and use an always-on log for a real failure. */
-    const char *fsName = (&SD_FS_SYSTEM == fs) ? "SDFS" : "LITTLEFS";
+    const char *fsName = (&NAND_FS_SYSTEM != fs) ? "SDFS" : "LITTLEFS";
     FS_HANDLE_TAG_LOG("Delete folder %s ERROR (%s)", path.c_str(), fsName);
   }
   return status && allChildrenRemoved;
