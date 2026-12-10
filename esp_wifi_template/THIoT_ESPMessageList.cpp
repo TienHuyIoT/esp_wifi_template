@@ -4,6 +4,11 @@
 #include <atomic>
 #include <new>
 
+/* The Arduino core of this board (IDF < 4) does not provide pdTICKS_TO_MS */
+#ifndef pdTICKS_TO_MS
+#define pdTICKS_TO_MS(xTicks)   ((uint32_t)(xTicks) * (uint32_t)portTICK_PERIOD_MS)
+#endif
+
 #if (1)
 #define MESSAGE_LIST_MUTEX_TAG_LOG(...) FS_TAG_LOGI("[M_LIST_MUTEX]", __VA_ARGS__)
 #else

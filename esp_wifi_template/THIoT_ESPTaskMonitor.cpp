@@ -19,7 +19,8 @@ ESPLogTrace MONITOR_TASK_FS_RECORD(
     LOG_TRACE_RECEIVE_QUEUE_TIMEOUT_MS,
     LOG_TRACE_SEND_QUEUE_NO_WAIT,  // No wait for send queue
     LOG_TRACE_FILE_MUTEX_WAIT_MIN, // 1 s acquire budget (macro = 1000U), NOT "no wait" - F15
-    LOG_TRACE_QUEUE_TASK_SIZE);    // Static task handle for ESP log trace, it is not used in this case
+    LOG_TRACE_QUEUE_TASK_SIZE,
+    (SD_CARD_ENABLE == 1)); // SD-less build: no writer is wired to this object, keep it off.
 #define MONITOR_TASK_RECORD_PRINTF(f_, ...)       MONITOR_TASK_FS_RECORD.printf_P(("\xff" f_), ##__VA_ARGS__)
 #define MONITOR_TASK_RECORD_PRINTF_LF(f_, ...)    MONITOR_TASK_FS_RECORD.printf_P(PSTR(f_ "\r\n"), ##__VA_ARGS__)
 

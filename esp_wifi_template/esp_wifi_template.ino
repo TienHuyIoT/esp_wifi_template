@@ -222,8 +222,9 @@ void setup() {
     /* SoftReset configuration: heap guard + trace/console enable flags stored in
      * /SOFT_RESET.TXT (load() must run after the FS is mounted). */
     SOFTReset.load();
-    SD_FS_LOG.enableSet(SOFTReset.traceLogGet());
-    ESP_FS_LOG.enable(); // Always enable internal log
+    /* File-log policy: APP_FS_LOG_ENABLE is the master switch, then the runtime traceLog
+     * flag decides the application channel. See logTracePolicyApply(). */
+    logTracePolicyApply(true);
 #if (CONSOLE_TRACE_WS_STREAM == 1)
     CONSOLE_TRACE_STREAM.wsConsoleSet(SOFTReset.wsTraceConsoleGet());
 #endif
@@ -402,7 +403,12 @@ void setup() {
             /* esp_eth_disable()/esp_eth_deinit() were removed from esp_eth.h in IDF 4.x
                (legacy API), so they cannot be called any more.  ETH.end() performs the
                same teardown: esp_eth_stop() + esp_eth_driver_uninstall(). */
+#if ESP_IDF_VERSION_MAJOR > 3
             ETH.end();
+#else
+            esp_eth_disable();
+            esp_eth_deinit();
+#endif
         }
 #endif
     });
