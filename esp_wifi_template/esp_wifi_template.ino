@@ -91,8 +91,6 @@
 #endif
 
 #define MAIN_TAG_CONSOLE(...) SERIAL_TAG_LOGI("[MAIN]", __VA_ARGS__)
-#define MAIN_CONSOLE(...) SERIAL_LOGI(__VA_ARGS__)
-#define RS485_LOG_DBG_PRINT(...) SERIAL_TAG_LOGI("[RS485_LOG]", __VA_ARGS__)
 
 #define MAIN_TAG_LOG(...) FS_TAG_LOGI("[MAIN]", __VA_ARGS__)
 #define MAIN_FUNCTION_LOG(...) FS_FUNCTION_TAG_LOGI("[MAIN]", __VA_ARGS__)
