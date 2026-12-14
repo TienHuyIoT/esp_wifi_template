@@ -460,11 +460,9 @@ void ESPWebServer::begin(ESPWebsocket* ws)
     uint8_t level = authentication_level(request);
     switch (level) {
       case HTTP_AUTH_LV0:
-        request->send(NAND_FS_SYSTEM, "/home.htm");
-      break;
-
       case HTTP_AUTH_LV1:
-        request->send(NAND_FS_SYSTEM, "/home_user.htm");
+        /* Trang mac dinh khi truy cap "/" la home.htm; config.htm mo truc tiep. */
+        request->send(NAND_FS_SYSTEM, "/home.htm");
       break;
 
       default:
