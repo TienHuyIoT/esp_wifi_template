@@ -1,4 +1,7 @@
 #include <driver/sdmmc_types.h>
+#ifdef ESP32
+#include <ff.h>          /* f_mkfs / ff_memalloc: FATFS API cho SD qua SPI */
+#endif
 #include "THIoT_ESPConfig.h"
 #include "THIoT_ESPFSHandle.h"
 #include "THIoT_PFSerialTrace.h"
@@ -107,7 +110,9 @@ boolean ESPSdCard::begin()
 #ifdef ESP32
   // Init SD card with SPI clock = 80Mhz
   // https://github.com/espressif/esp-idf/issues/1008
-  if (!SD_FS_SYSTEM.begin(SD_NSS_PIN, spi, 80E6))
+  // format_if_empty = isFormatON(): the vi tri chi co format_if_mount_failed, dung de
+  // cuu the bi hong phan vung (mount that bai -> format roi mount lai).
+  if (!SD_FS_SYSTEM.begin(SD_NSS_PIN, spi, 80E6, "/sd", SDMMC_MAX_OPEN_FILES, isFormatON()))
 #elif defined(ESP8266)
   if (!SD_FS_SYSTEM.begin(SD_NSS_PIN, SPI_FULL_SPEED))
 #endif
@@ -164,21 +169,23 @@ boolean ESPSdCard::begin()
 
   SD_FS_TAG_CONSOLE("Card Size %lluMB, used %lluMB", cardSize, usedBytes);
 
-#if SD_SPI_INTERFACE == 0
+  /* Co "format o lan boot ke tiep" (web: /get?param_wifi=format_sd_card).
+   * Xu ly cho CA HAI interface: SDMMC (SD_MMC.format()) va SPI (f_mkfs).
+   * Chay ngay sau khi mount, truoc khi app mo bat ky file log nao. */
   if (isFormatON()) {
     formatOFF();
-    if (SD_FS_SYSTEM.format() == ESP_OK) {
-      SD_FS_TAG_ESP_LOG("Format SD card succeed!");
+    int formatErr = format();
+    if (formatErr == 0) {
+      SD_FS_TAG_ESP_LOG("[SD] Format SD card succeed!");
     }
     else {
-      SD_FS_TAG_ESP_LOG("Formatting SD card failure!");
+      SD_FS_TAG_ESP_LOG("[SD] Format SD card failure! err = %d", formatErr);
     }
 
     CONSOLE_FLUSH();
     delay(150);
     ESP.restart();
   }
-#endif
   return true;
 }
 
@@ -196,6 +203,60 @@ uint64_t ESPSdCard::freeSpace() {
   }
   SD_FS_TAG_CONSOLE("SD free space: %llu", space);
   return space;
+}
+
+/**
+ * @brief Format the mounted SD card (FAT). Xem chu thich trong header.
+ * @return 0 = thanh cong, khac 0 = ma loi (FRESULT / esp_err_t / -N).
+ */
+int ESPSdCard::format()
+{
+#if (defined SD_SPI_INTERFACE) && (SD_SPI_INTERFACE == 0)
+  /* Duong SDMMC: core da co san SDMMCFS::format() (f_mkfs tren drive "0:"). */
+  int err = (int)SD_FS_SYSTEM.format();
+  SD_FS_TAG_CONSOLE("SD_MMC::format() = %d", err);
+  return err;
+#elif defined(ESP32)
+  /* Duong SD qua SPI (ESP32): core SDFS KHONG co format() -> goi FATFS f_mkfs truc tiep,
+   * cung cach core SDMMCFS::format() lam. */
+  if (!_sdCardStatus)
+  {
+    SD_FS_TAG_CONSOLE("format: SD card is not mounted");
+    return -1;
+  }
+  if (SD_FS_SYSTEM.sectorSize() == 0)
+  {
+    SD_FS_TAG_CONSOLE("format: sector size = 0 (card not ready)");
+    return -2;
+  }
+
+  /* Firmware chi mount mot volume FATFS (the SD) nen drive la "0:"
+   * (giong gia dinh cua core SDMMCFS::format()). */
+  char drv[3] = {'0', ':', 0};
+  const size_t workSize = 4096;
+  void *work = ff_memalloc(workSize);
+  if (work == NULL)
+  {
+    SD_FS_TAG_CONSOLE("format: khong du RAM cho work buffer");
+    return -3;
+  }
+
+  /* allocation unit: 16 KB, clamp trong [sector, 128 * sector]
+   * (giong esp_vfs_fat_get_allocation_unit_size cua IDF). */
+  size_t sector = SD_FS_SYSTEM.sectorSize();
+  size_t allocUnit = 16U * 1024U;
+  if (allocUnit < sector)       { allocUnit = sector; }
+  if (allocUnit > sector * 128U) { allocUnit = sector * 128U; }
+
+  FRESULT res = f_mkfs(drv, FM_ANY, (DWORD)allocUnit, work, (UINT)workSize);
+  free(work);
+
+  SD_FS_TAG_CONSOLE("f_mkfs(%s, au=%u) = %d", drv, (unsigned)allocUnit, (int)res);
+  return (FR_OK == res) ? 0 : (int)res;
+#else
+  /* ESP8266 (thu vien SDFS ngoai): khong co API format. */
+  return -4;
+#endif
 }
 
 ESPSdCard SDCard;

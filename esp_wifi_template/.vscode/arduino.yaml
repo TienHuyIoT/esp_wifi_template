@@ -3,3 +3,4 @@ configuration: JTAGAdapter=default,PSRAM=disabled,PartitionScheme=default,CPUFre
 board: espressif:esp32:esp32
 port: COM10
 sketch: esp_wifi_template.ino
+ip: 192.168.3.102

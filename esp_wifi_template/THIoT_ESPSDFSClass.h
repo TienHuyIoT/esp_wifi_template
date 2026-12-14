@@ -90,7 +90,11 @@ SD INTERFACE
 #define SD_MISO_PIN     		        SPI_MISO_PIN
 #define SD_MOSI_PIN     		        SPI_MOSI_PIN   
 
-#define SD_FORMAT_MAGIC_NUM             1512325123U
+/* Magic cua co "format o lan boot ke tiep" (luu trong RTC_NOINIT).
+ * Bumped 2026-12-12: ban build SPI truoc day khong xu ly co nay (block format bi
+ * #if SD_SPI_INTERFACE == 0) nen gia tri cu co the van con trong RTC RAM; doi magic
+ * de khong vo tinh format the ngay sau khi update firmware. */
+#define SD_FORMAT_MAGIC_NUM             0x5D0F5A17U
 extern RTC_NOINIT_ATTR int noInitSdFormat;
 
 #define FS_NAND_FILE_SIZE_LIMITED       (1024U * 100U) // 100KByte
@@ -114,6 +118,15 @@ public:
     boolean begin();
 #endif
     uint64_t freeSpace();
+    /**
+     * @brief Format the mounted SD card (FAT, FM_ANY).
+     *        Works for both interfaces: SD_MMC -> core SDMMCFS::format(),
+     *        SD (SPI) -> FATFS f_mkfs() on the mounted volume.
+     *        ALL DATA ON THE CARD IS DESTROYED - call only when no file is open
+     *        (the web "Format SD" flow does it at boot, before logs are opened).
+     * @return 0 on success, otherwise an error code (FRESULT / esp_err_t / -N).
+     */
+    int format();
     void formatON() { noInitSdFormat = SD_FORMAT_MAGIC_NUM; }
     void formatOFF() { noInitSdFormat = 0; }
     boolean isFormatON() { return (SD_FORMAT_MAGIC_NUM == noInitSdFormat); }
