@@ -1,46 +1,114 @@
-<html lang="en">
-  <head>
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-    <title>Home</title>
+    <title>Trang chủ</title>
     <style>
-        div, input
-        {
-            padding: 5px;
-            font-size: 1em;
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            background: #f4f7fa;
         }
-        input
-        {
-            width: 95%;
-        }
-        body
-        {
+
+        body {
+            font-family: verdana, arial, sans-serif;
+            color: #1a2b3c;
             text-align: center;
-            font-family: verdana;
         }
-        button
-        {
-            border: 0;
-            border-radius: 0.3rem;
-            background-color: #4CAF50;
-            color: #fff;
-            line-height: 2.4rem;
-            font-size: 1.2rem;
-            width: 100%;
-        }        
+
+        .wrap {
+            display: inline-block;
+            text-align: left;
+            width: 92%;
+            max-width: 520px;
+            padding: 10px 0 26px;
+        }
+
+        h1 {
+            margin: 24px 0 6px;
+            font-size: 1.15rem;
+            text-align: center;
+            color: #1f3b4d;
+        }
+
+        .sub {
+            margin: 0 0 18px;
+            text-align: center;
+            font-size: 0.72rem;
+            color: #7089a0;
+        }
+
+        .group {
+            margin: 18px 0 8px;
+            font-size: 0.7rem;
+            letter-spacing: 0.08em;
+            font-weight: bold;
+            color: #ff5722;
+        }
+
+        a.tile {
+            display: block;
+            margin: 8px 0;
+            padding: 13px 16px;
+            border: 1px solid #dfe7ee;
+            border-radius: 10px;
+            background: #fff;
+            color: #1a2b3c;
+            text-decoration: none;
+            font-size: 0.95rem;
+        }
+
+        a.tile:active {
+            background: #eaf3fb;
+        }
+
+        a.tile small {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.7rem;
+            color: #7089a0;
+        }
+
+        .foot {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 0.65rem;
+            color: gray;
+        }
     </style>
 </head>
+
 <body>
-    <div style="text-align: left; display: inline-block; min-width: 260px;">
-        <br>
-        <br>
-        <br>
-        <br>				
-		<br>        
-        <br><br>
-		<form action="/setting1.htm" method="get"><button>SETTING 1</button></form>
-        <form action="/setting2.htm" method="get"><button>SETTING 2</button></form>
-		<form action="/setting3.htm" method="get"><button>SETTING 3</button></form>
-		<form action="/setting4.htm" method="get"><button>SETTING 4</button></form>
+    <div class="wrap">
+        <h1>ESP32 WIFI TEMPLATE</h1>
+        <p class="sub">esp_wifi_template</p>
+
+        <div class="group">CẤU HÌNH</div>
+        <a class="tile" href="/wifi.htm">WiFi<small>Kết nối, IP, hotspot</small></a>
+        <a class="tile" href="/addr.htm">Thông tin thiết bị<small>Tên cửa hàng, địa chỉ</small></a>
+        <a class="tile" href="/ddns.htm">DDNS<small>Tên miền động</small></a>
+        <a class="tile" href="/sntp.htm">SNTP<small>Máy chủ thời gian</small></a>
+
+        <div class="group">GIÁM SÁT</div>
+        <a class="tile" href="/index.htm">Heap / Nhiệt độ<small>Đồ thị thời gian thực</small></a>
+        <a class="tile" href="/ws_console.htm">Console (WebSocket)<small>Xem log trực tiếp</small></a>
+
+        <div class="group">BẢO MẬT</div>
+        <a class="tile" href="/auth.htm">Mật khẩu admin</a>
+        <a class="tile" href="/doimatkhau.htm">Mật khẩu người dùng</a>
+        <a class="tile" href="/commonauth.htm">Mã xác nhận chung</a>
+
+        <div class="group">BẢO TRÌ</div>
+        <a class="tile" href="/update.htm">Nạp firmware / file</a>
+        <a class="tile" href="/formatsd.htm">Format thẻ SD</a>
+        <a class="tile" href="/edit">Quản lý file (LittleFS)</a>
+        <a class="tile" href="/edit_sdfs">Quản lý file (thẻ SD)</a>
+
+        <p class="foot">Copyright © 2026 - Công Ty TNHH Điện Tử Tiến Huy - ĐT: 0983497310</p>
     </div>
-</body></html>
+</body>
+
+</html>
