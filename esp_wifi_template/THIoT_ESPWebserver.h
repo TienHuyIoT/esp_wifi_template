@@ -124,6 +124,7 @@ private:
   String _uriHttpGet;
   String _uriHttpPostAuth;
 
+  static bool authenticationCheck(AsyncWebServerRequest *request);
   static uint8_t authentication_level(AsyncWebServerRequest *request);
   static void authenticationCallBack(AsyncWebServerRequest* request, ArMiddlewareNext next);
   static void updatePrintProgress(size_t prg, size_t sz);

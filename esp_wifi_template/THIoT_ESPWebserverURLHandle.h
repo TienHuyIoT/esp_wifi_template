@@ -56,6 +56,9 @@ void format_spiffs_get(AsyncWebServerRequest *request, WebServerURLHandle* clien
 void reset_all_password_get(AsyncWebServerRequest *request, WebServerURLHandle* client);
 void reset_system_params_get(AsyncWebServerRequest *request, WebServerURLHandle* client);
 void clean_log_trace_get(AsyncWebServerRequest *request, WebServerURLHandle* client);
+/* Forgot-password flow, served without authentication through /get_open only. */
+void getidresetpassword_get(AsyncWebServerRequest *request, WebServerURLHandle* client);
+void resetpassword_get(AsyncWebServerRequest *request, WebServerURLHandle* client);
 
 /* Post */
 void sta_ap_info_post(AsyncWebServerRequest *request, WebServerURLHandle* client);

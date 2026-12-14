@@ -178,6 +178,14 @@ void ESPWebServer::fs_editor_status(AsyncWebServerRequest *request)
 }
 #endif
 
+/* Credential check that does NOT send 401: usable inside the /update upload callback,
+ * where requestAuthentication() cannot be called while the body is being streamed. */
+bool ESPWebServer::authenticationCheck(AsyncWebServerRequest *request)
+{
+  return request->authenticate(_adminAuthUser.c_str(), _adminAuthPass.c_str()) ||
+         request->authenticate(_userAuthUser.c_str(), _userAuthPass.c_str());
+}
+
 uint8_t ESPWebServer::authentication_level(AsyncWebServerRequest *request)
 {
   uint8_t level;
@@ -423,7 +431,8 @@ void ESPWebServer::begin(ESPWebsocket* ws)
 
               if (!hasHandler)
               {
-                printHandleRequest(request);
+                /* Not a reset-password endpoint -> reject it instead of echoing the parameters. */
+                request->send(404);
               }
             }
           });
@@ -471,6 +480,18 @@ void ESPWebServer::begin(ESPWebsocket* ws)
   })
     .addMiddleware(&authenticationCallBack);
 
+  /* Forgot-password pages must open without logging in (customer forgot the password):
+   * only the two pages plus the shared CSS/JS, none of which holds sensitive data.
+   * Registered BEFORE serveStatic so the auth middleware does not block them. */
+  _server.on("/getidresetpassword.htm", HTTP_GET, [](AsyncWebServerRequest *request)
+             { request->send(NAND_FS_SYSTEM, "/getidresetpassword.htm"); });
+  _server.on("/resetpassword.htm", HTTP_GET, [](AsyncWebServerRequest *request)
+             { request->send(NAND_FS_SYSTEM, "/resetpassword.htm"); });
+  _server.on("/mystyle.css", HTTP_GET, [](AsyncWebServerRequest *request)
+             { request->send(NAND_FS_SYSTEM, "/mystyle.css"); });
+  _server.on("/myscripts.js", HTTP_GET, [](AsyncWebServerRequest *request)
+             { request->send(NAND_FS_SYSTEM, "/myscripts.js"); });
+
   /* Serving files in directory. Serving static files with authentication */
   _server.serveStatic("/", NAND_FS_SYSTEM, "/").addMiddleware(&authenticationCallBack);
 
@@ -493,6 +514,12 @@ void ESPWebServer::begin(ESPWebsocket* ws)
   _server.on(
       "/update", HTTP_POST, [](AsyncWebServerRequest *request)
       {
+        /* POST /update has no middleware: check the credentials before reporting a result. */
+        if (!authenticationCheck(request))
+        {
+          request->requestAuthentication();
+          return;
+        }
         AsyncWebServerResponse *response = request->beginResponse(200, "text/plain", !Update.hasError() ? "Update OK" : "Update FAIL");
         /* 08/02/2025
           E (5640550) task_wdt: Task watchdog got triggered. The following tasks did not reset the watchdog in time:
@@ -535,6 +562,15 @@ void ESPWebServer::begin(ESPWebsocket* ws)
 
         if (!index)
         {
+          /* Block firmware upload when not authenticated: the body reaches this callback
+           * BEFORE the middleware runs, so the check must happen on the first chunk. */
+          if (!authenticationCheck(request))
+          {
+            WEB_TAG_LOG("[OTA] rejected: unauthenticated");
+            _IsUpdate = false;
+            request->abort();
+            return;
+          }
           WEB_SERVER_TAG_CONSOLE("[OTA] file: %s, size=%u", filename.c_str(), length);
           WEB_TAG_LOG("[OTA] file: %s, size = %u", filename.c_str(), length);
 
