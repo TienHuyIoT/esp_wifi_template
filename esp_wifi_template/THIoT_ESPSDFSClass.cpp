@@ -2,6 +2,7 @@
 #ifdef ESP32
 #include <ff.h>          /* f_mkfs / ff_memalloc: FATFS API cho SD qua SPI */
 #endif
+#include <esp_idf_version.h>
 #include "THIoT_ESPConfig.h"
 #include "THIoT_ESPFSHandle.h"
 #include "THIoT_PFSerialTrace.h"
@@ -224,11 +225,23 @@ int ESPSdCard::format()
     SD_FS_TAG_CONSOLE("format: SD card is not mounted");
     return -1;
   }
+#if (ESP_IDF_VERSION_MAJOR < 4)
+  /* Core fork (espressif:esp32 1.0.6_web485_v2_enc - IDF 3.3.5) KHONG co
+   * SDFS::sectorSize(): FAT logical sector cua the SD luon la 512 B (SD spec)
+   * nen dung hang so va chi kiem tra the da san sang qua cardSize(). */
+  const size_t sectorSize = 512U;
+  if (SD_FS_SYSTEM.cardSize() == 0)
+  {
+    SD_FS_TAG_CONSOLE("format: card not ready (cardSize = 0)");
+    return -2;
+  }
+#else
   if (SD_FS_SYSTEM.sectorSize() == 0)
   {
     SD_FS_TAG_CONSOLE("format: sector size = 0 (card not ready)");
     return -2;
   }
+#endif
 
   /* Firmware chi mount mot volume FATFS (the SD) nen drive la "0:"
    * (giong gia dinh cua core SDMMCFS::format()). */
@@ -243,7 +256,11 @@ int ESPSdCard::format()
 
   /* allocation unit: 16 KB, clamp trong [sector, 128 * sector]
    * (giong esp_vfs_fat_get_allocation_unit_size cua IDF). */
+#if (ESP_IDF_VERSION_MAJOR < 4)
+  size_t sector = sectorSize;
+#else
   size_t sector = SD_FS_SYSTEM.sectorSize();
+#endif
   size_t allocUnit = 16U * 1024U;
   if (allocUnit < sector)       { allocUnit = sector; }
   if (allocUnit > sector * 128U) { allocUnit = sector * 128U; }
