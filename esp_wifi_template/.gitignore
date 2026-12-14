@@ -11,3 +11,9 @@
 script/test/_out/
 .vscode/.arduino-includes
 .release_build/
+# flash_raw build outputs (khong ship binary)
+script/esp32/flash_raw/app.bin
+script/esp32/flash_raw/littlefs.bin
+script/esp32/flash_raw/partitions.bin
+# runtime config (chua mat khau)
+data/esp_system_params.txt
