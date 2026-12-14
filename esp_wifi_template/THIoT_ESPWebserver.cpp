@@ -632,7 +632,8 @@ void ESPWebServer::begin(ESPWebsocket* ws)
           }
 #endif
         }
-      });
+      })
+      .addMiddleware(&authenticationCallBack);
 
   _server.onNotFound(
       [](AsyncWebServerRequest *request)

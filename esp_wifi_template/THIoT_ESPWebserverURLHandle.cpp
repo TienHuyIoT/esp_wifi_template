@@ -102,7 +102,17 @@ int WebServerURLHandle::onHttpGetAuth(AsyncWebServerRequest* request)
      * using argName(0) = "param_wifi" is parameter to get wifi information 
      * using arg(0) is parameter to find callback_post
      */
+    /* Request khong co tham so (vd mo thang /get): getParam(0) la nullptr, doc
+     * p->name() se crash async_tcp. Tra -1 de WebServer in echo nhu endpoint la. */
+    if (request->params() == 0)
+    {
+        return -1;
+    }
     const AsyncWebParameter* p = request->getParam(0);
+    if (p == nullptr)
+    {
+        return -1;
+    }
     if (p->name() == _argName)
     {              
         for (uint8_t i = 0; i < DATA_GET_HANDLE_NUM; ++i)
@@ -143,7 +153,17 @@ int WebServerURLHandle::onHttpPostAuth(AsyncWebServerRequest* request)
      * using argName(0) is parameter to find callback_post
      * using arg(0) is data
      */
+    /* Request khong co tham so (vd POST /post rong): getParam(0) la nullptr, doc
+     * p->name() se crash async_tcp. Tra -1 de WebServer in echo nhu endpoint la. */
+    if (request->params() == 0)
+    {
+        return -1;
+    }
     const AsyncWebParameter* p = request->getParam(0);
+    if (p == nullptr)
+    {
+        return -1;
+    }
     for (uint8_t i = 0; i < DATA_POST_HANDLE_NUM; ++i)
     {
         if (p->name() == client_post_handle[i].path_arg)
@@ -495,9 +515,9 @@ void heap_temperature_get(AsyncWebServerRequest *request, WebServerURLHandle* cl
  */
 void activated_get(AsyncWebServerRequest *request, WebServerURLHandle* client)
 {    
-    if (request->argName(1) == "cmd")
+    if (request->hasArg("cmd"))
     {
-        uint8_t cmd = atoi(request->arg(1).c_str());
+        uint8_t cmd = atoi(request->arg("cmd").c_str());
         if (0 == cmd || 1 == cmd)
         {
             if (1 == cmd)
@@ -511,12 +531,17 @@ void activated_get(AsyncWebServerRequest *request, WebServerURLHandle* client)
             }
         }
         request->send(200, "text/html", "Value: " + String(EEPParams.isDeviceActivated()));
-    }    
+    }
+    else
+    {
+        /* Khong co cmd: chi doc trang thai (truoc day khong tra loi -> client treo). */
+        request->send(200, "text/html", "Value: " + String(EEPParams.isDeviceActivated()));
+    }
 }
 
 void format_sd_card_get(AsyncWebServerRequest *request, WebServerURLHandle* client)
 {
-    if (request->argName(1) == "pass" && ESPConfig.passConfirmIsOK(request->arg(1), ESPSysParams::CONFIRM_COMMON))
+    if (request->hasArg("pass") && ESPConfig.passConfirmIsOK(request->arg("pass"), ESPSysParams::CONFIRM_COMMON))
     {
 #if (defined SD_CARD_ENABLE) && (SD_CARD_ENABLE == 1)    
         /* https://gist.github.com/dizcza/a35d8c1d09450369ed2f08f6803b5101
@@ -559,8 +584,8 @@ void ddns_client_get(AsyncWebServerRequest *request, WebServerURLHandle* client)
 
 void pass_common_get(AsyncWebServerRequest *request, WebServerURLHandle* client)
 {
-    if (request->argName(1) != "Pass" 
-    || !ESPConfig.passConfirmIsOK(request->arg(1), ESPSysParams::CONFIRM_COMMON))
+    if (!request->hasArg("Pass") 
+    || !ESPConfig.passConfirmIsOK(request->arg("Pass"), ESPSysParams::CONFIRM_COMMON))
     {
         request->send(200, "text/json", "{\"St\":\"Error\"}");
     }
@@ -572,7 +597,7 @@ void pass_common_get(AsyncWebServerRequest *request, WebServerURLHandle* client)
 
 void format_spiffs_get(AsyncWebServerRequest *request, WebServerURLHandle* client)
 {
-    if (request->argName(1) == "pass" && ESPConfig.passConfirmIsOK(request->arg(1), ESPSysParams::CONFIRM_COMMON))
+    if (request->hasArg("pass") && ESPConfig.passConfirmIsOK(request->arg("pass"), ESPSysParams::CONFIRM_COMMON))
     {
         // if these takes more time, we should make an event format bind to run in loop
         NAND_FS_SYSTEM.format();
