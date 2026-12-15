@@ -334,7 +334,11 @@ void ESPAsyncEasyDDNS::updateTrigger(uint16_t timeout) {
 }
 
 void ESPAsyncEasyDDNS::_update() {
+#if (defined ETH_ENABLE) && (ETH_ENABLE == 1)
   if(ESPWifi.IsConnected() || Ethernet.IsConnected()) {
+#else
+  if(ESPWifi.IsConnected()) {
+#endif
     EASYDDNS_TAG_CONSOLE("Update IP");
     // ######## GET PUBLIC IP ######## //
     getPublicIP();

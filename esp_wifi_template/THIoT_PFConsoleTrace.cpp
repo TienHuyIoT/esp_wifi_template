@@ -1,3 +1,6 @@
+#ifdef ESP32
+#include <WiFi.h>
+#endif
 #include <Ticker.h>
 #include "esp_task_wdt.h"
 #include "THIoT_ESPConfig.h"

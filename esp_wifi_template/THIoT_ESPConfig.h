@@ -144,11 +144,8 @@ https://github.com/boblemaire/asyncHTTPrequest
   #include <FS.h>
 #ifdef ESP32
 #if ESP_IDF_VERSION_MAJOR >= 4
-  // #define NAND_FS_SYSTEM LittleFS
   #include <LittleFS.h>
   #define NAND_FS_SYSTEM            LittleFS
-  // #define NAND_FS_SYSTEM            LITTLEFS
-  // #include <LITTLEFS.h>
 #else
   #define NAND_FS_SYSTEM            LITTLEFS
   #include <LITTLEFS.h>

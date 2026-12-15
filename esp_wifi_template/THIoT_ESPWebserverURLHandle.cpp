@@ -1,4 +1,10 @@
-#include <WifiType.h>
+#include <Arduino.h>
+#ifdef ESP32
+#include <WiFi.h>
+#include <WiFiType.h>
+#elif defined(ESP8266)
+#include <ESP8266WiFi.h>
+#endif
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include "THIoT_APPConfig.h"
